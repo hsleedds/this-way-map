@@ -8,7 +8,7 @@
 
 ## 확정 결정과 이유
 - 공개 저장소: 무료 계정 Pages는 공개만 가능, ODbL(가공 조각 공개) 조건 충족. 비밀 키·개인정보 없음.
-- 조각 형식 v1 (z14): `{"v":1,"z":14,"x","y","n":[[id,latE6,lonE6]],"w":[[kind,flags,[ids]]]}`. 규칙은 `tools/route_ref.py` 맨 위 설명.
+- 조각 형식 **v2**(12-07 HS 「줄이는 방법을 쓰자」): `{"v":2,"z","x","y","c":[좌표 E6 차분],"s":[[i,osmId]],"w":[[kind,flags,[번호 차분]]]}`, 경계 노드만 OSM id, 나머지 id = -(10+((x<<14|y)<<20)+i), 모양 노드 1.5 m 안 제거(DP). 풀기 규칙 `decode_tile`(build_tiles.py 맨 위). 앱은 v1·v2 둘 다 읽음. 경로 규칙은 `tools/route_ref.py` 맨 위.
 - 조각 주소: https://hsleedds.github.io/this-way-map/tiles/14/{x}/{y}.json , 저작권 표시 「지도 © OpenStreetMap 기여자」 필수.
 - 여행 앱 자체 관광지 DB는 여기에 섞지 않음(ODbL 공유 조건).
 
@@ -18,7 +18,7 @@
 - 로컬 시험: `python3 tests/test_pipeline.py`
 
 ## 다음 할 일
-1. 817MB로 기준 400MB 넘음 → 형식 v2(id·좌표 차분, 모양 노드 줄이기)로 줄이기 결정 필요(Pages 권장 1GB에 가까움). 세 앱 함께 바꿈.
+1. v2 도구 완성(시험 14개, 픽스처 기준 56%) → 세 앱 v2 읽기 반영 뒤 Actions 다시 실행해 실제 크기 확인.
 2. POI(눈에 띄는 건물, `p` 배열), 쉼터·벤치·화장실 추가(이쪽이에요 SPEC ★★★★★++).
 3. 대중교통 조각(공공데이터·GTFS) 파이프라인.
 

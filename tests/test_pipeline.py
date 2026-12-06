@@ -47,13 +47,22 @@ TS, META = bt.build(FIXTURE, OUT)
 TILE_DIR = os.path.join(OUT, "tiles")
 
 
-def load(x, y):
+def load_raw(x, y):
+    """디스크의 조각 그대로 (형식 v2)."""
     with open(os.path.join(TILE_DIR, "14", str(x), "%d.json" % y), encoding="utf-8") as f:
         return json.load(f)
 
 
-WEST, EAST = load(13970, 6344), load(13971, 6344)
-TILES = [WEST, EAST]
+def v1_view(x, y):
+    """줄이기 전 원래 모양(v1, OSM id 그대로) — 분류·경계 규칙 시험용."""
+    t = TS.tiles[(x, y)]
+    return {"v": 1, "z": 14, "x": x, "y": y,
+            "n": [[nid, la, lo] for nid, (la, lo) in sorted(t["n"].items())], "w": t["w"]}
+
+
+WEST, EAST = v1_view(13970, 6344), v1_view(13971, 6344)
+TILES = [WEST, EAST]                                   # 규칙 시험(v1 모양)
+RAW = [load_raw(13970, 6344), load_raw(13971, 6344)]   # 앱이 받는 실제 조각(v2)
 
 
 def all_ways():
@@ -70,14 +79,27 @@ def way_with(ids):
     return out
 
 
-@check("meta.json · 조각 2개 · 형식 v1")
+@check("meta.json · 조각 2개 · 형식 v2(작게) · 풀면 v1 규칙 그대로")
 def _():
     assert META["tileCount"] == 2, META
-    assert META["z"] == 14 and META["v"] == 1
+    assert META["z"] == 14 and META["v"] == 2
+    for raw in RAW:
+        assert set(raw) == {"v", "z", "x", "y", "c", "s", "w"}, raw.keys()
+        d = bt.decode_tile(raw)
+        ids = {n[0] for n in d["n"]}
+        for k, f, nodes in d["w"]:
+            assert 1 <= k <= 8 and 0 <= f <= 15 and len(nodes) >= 2
+            assert set(nodes) <= ids
+        # 조각 경계 노드는 OSM id 그대로 (이웃 조각과 이음)
+        assert {nid for _i, nid in raw["s"]} == {1003, 1004, 2002, 2003}, raw["s"]
+        # 줄인 뒤에도 원래 좌표 위의 점만 남음
+        orig = {nid: (la, lo) for nid, la, lo in v1_view(raw["x"], raw["y"])["n"]}
+        coords = set(orig.values())
+        for nid, la, lo in d["n"]:
+            assert (la, lo) in coords
     assert META["attribution"] == "© OpenStreetMap contributors (ODbL)"
     assert sorted(os.listdir(os.path.join(TILE_DIR, "14"))) == ["13970", "13971"]
     for t in TILES:
-        assert set(t) == {"v", "z", "x", "y", "n", "w"}, t.keys()
         assert t["v"] == 1 and t["z"] == 14
         for n in t["n"]:
             assert len(n) == 3 and all(isinstance(v, int) for v in n)
@@ -291,7 +313,11 @@ def _():
     keys = rr.tiles_for(*ll(0, 0), *ll(400, 0))
     assert len(keys) == 4 * 3 and (13969, 6343) in keys and (13972, 6345) in keys
     r = rr.route(rr.load_tiles_from_dir(TILE_DIR, keys), ll(-20, 0), ll(420, 0))
-    assert r["path"] == [1001, 2001, 2002, 2003, 1005, -2]
+    r1 = rr.route(TILES, ll(-20, 0), ll(420, 0))
+    assert r1["path"] == [1001, 2001, 2002, 2003, 1005, -2]
+    # v2(줄인 조각)도 같은 길: 교차점·경계 노드는 그대로, 길이 차이는 1 m 안
+    assert r["path"] == rr.route(RAW, ll(-20, 0), ll(420, 0))["path"]
+    assert abs(r["length"] - r1["length"]) < 1.0, (r["length"], r1["length"])
 
 
 # ---------------------------------------------------------------- 공통 시험 벡터
@@ -312,7 +338,7 @@ def export_vectors():
         start, end = ll(*s), ll(*e)
         start = [round(start[0], 7), round(start[1], 7)]
         end = [round(end[0], 7), round(end[1], 7)]
-        r = rr.route(TILES, tuple(start), tuple(end))
+        r = rr.route(RAW, tuple(start), tuple(end))
         c = {"name": name, "start": start, "end": end}
         if r is None:
             c["expect"] = None
@@ -328,10 +354,11 @@ def export_vectors():
         "about": "이쪽이에요 경로 계산 공통 시험 벡터 (tools/route_ref.py가 만듦). "
                  "tiles를 그대로 넣고 start→end 경로를 계산해 path·kinds·turns는 똑같이, "
                  "cost·length는 ±0.05 m 안으로 맞아야 함. expect=null 이면 경로 없음(직선 화살표). "
-                 "가상 노드: 출발 -1, 도착 -2. 좌표 [lat, lon] 도.",
+                 "가상 노드: 출발 -1, 도착 -2. 좌표 [lat, lon] 도. "
+                 "tiles는 형식 v2 — 먼저 decode_tile 규칙(build_tiles.py)대로 풀어야 함(조각 안 노드 id는 음수).",
         "rules": {"factor": rr.FACTOR, "crossingFixedM": rr.CROSSING_FIXED, "snapMaxM": rr.SNAP_MAX_M,
                   "snapEndM": rr.SNAP_END_M, "turnDeg": rr.TURN_DEG, "earthRadiusM": rr.R},
-        "tiles": TILES,
+        "tiles": RAW,
         "cases": cases,
     }
     with open(os.path.join(HERE, "vectors.json"), "w", encoding="utf-8") as f:

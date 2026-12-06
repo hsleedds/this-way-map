@@ -36,7 +36,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from build_tiles import tile_of  # noqa: E402
+from build_tiles import tile_of, decode_tile  # noqa: E402
 
 R = 6371008.8
 FACTOR = {1: 1.0, 2: 1.1, 3: 1.3, 4: 1.6, 5: 5.0, 6: 2.5, 7: 1.0, 8: 1.2}
@@ -88,6 +88,7 @@ class Graph:
     def __init__(self, tiles):
         self.pos = {}    # id -> (lat, lon) degrees
         edges = {}       # (a,b) a<b -> kind
+        tiles = [decode_tile(t) for t in tiles]   # v2는 v1 모양으로 풀어서 (규칙은 같음)
         for t in tiles:
             for nid, la, lo in t["n"]:
                 self.pos[nid] = (la / 1e6, lo / 1e6)

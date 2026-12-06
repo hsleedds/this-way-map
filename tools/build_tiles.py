@@ -4,7 +4,16 @@
 입력: OpenStreetMap .osm.pbf (pyosmium 필요) 또는 .osm XML (표준 라이브러리만, 시험용)
 출력: <out>/tiles/14/{x}/{y}.json (한 줄 JSON) + <out>/tiles/meta.json
 
-조각 형식 v1 (SPEC ★★★★★ A):
+조각 형식 v2 (2026-12-07, 크기 줄이기 — 기본):
+  {"v":2,"z":14,"x":X,"y":Y,"c":[lat0,lon0,dlat1,dlon1,...],"s":[[i,osmId],...],"w":[[kind,flags,[i0,d1,d2,...]],...]}
+  - c: 노드 좌표(E6 정수), 첫 노드는 그대로, 다음부터는 앞 노드와의 차이. 노드 번호 i = c 안의 순서(0부터).
+  - s: 여러 조각에 함께 들어간 노드(조각 경계)만 OSM id를 적어 이웃 조각과 이음.
+  - w: way 조각의 노드 번호 — 첫 번호는 그대로, 다음부터는 앞 번호와의 차이.
+  - s에 없는 노드의 id = -(10 + ((x << 14 | y) << 20) + i)  (조각 안에서만 쓰는 번호, 음수, JS 안전 정수 범위)
+  - 모양만 잡는 중간 노드(교차점·조각 경계·way 끝이 아닌 노드)는 1.5 m 안이면 뺌(Douglas–Peucker).
+  - decode_tile(doc) → v1 모양 {"n":[[id,lat,lon]],"w":[[kind,flags,[id..]]]} (앱도 같은 규칙으로 풂).
+
+조각 형식 v1 (SPEC ★★★★★ A, 예전 — decode_tile이 그대로 받음):
   {"v":1,"z":14,"x":X,"y":Y,"n":[[id,latE6,lonE6],...],"w":[[kind,flags,[nodeId,...]],...]}
   - way가 조각 경계를 넘으면 걸친 모든 조각에 들어가고, 경계 밖 노드 1개를 더 넣어
     이웃 조각과 노드 id(OSM id)로 이어진다.
@@ -27,7 +36,8 @@ import sys
 import xml.etree.ElementTree as ET
 
 Z = 14
-FORMAT_VERSION = 1
+FORMAT_VERSION = 2
+SIMPLIFY_M = 1.5   # 모양만 잡는 중간 노드는 이 거리(m) 안이면 뺌
 ATTRIBUTION = "© OpenStreetMap contributors (ODbL)"
 
 # ---------------------------------------------------------------- 분류 규칙
@@ -251,15 +261,27 @@ class TileSet:
                 tile["w"].append([kind, flags, [p[0] for p in piece]])
                 self.stats["pieces"] += 1
 
-    def write(self, out_dir, source, z=Z):
+    def write(self, out_dir, source, z=Z, fmt=FORMAT_VERSION):
         root = os.path.join(out_dir, "tiles")
         total = 0
+        if fmt == 2:
+            # 노드가 몇 개 조각에 들어갔는지, way 조각에 몇 번 나오는지 (교차점·경계 판단)
+            tiles_of, uses = {}, {}
+            for t in self.tiles.values():
+                for nid in t["n"]:
+                    tiles_of[nid] = tiles_of.get(nid, 0) + 1
+                for _k, _f, ids in t["w"]:
+                    for nid in ids:
+                        uses[nid] = uses.get(nid, 0) + 1
         for (x, y), t in sorted(self.tiles.items()):
-            doc = {
-                "v": FORMAT_VERSION, "z": z, "x": x, "y": y,
-                "n": [[nid, la, lo] for nid, (la, lo) in sorted(t["n"].items())],
-                "w": t["w"],
-            }
+            if fmt == 2:
+                doc = encode_v2(x, y, t, tiles_of, uses, z)
+            else:
+                doc = {
+                    "v": 1, "z": z, "x": x, "y": y,
+                    "n": [[nid, la, lo] for nid, (la, lo) in sorted(t["n"].items())],
+                    "w": t["w"],
+                }
             d = os.path.join(root, str(z), str(x))
             os.makedirs(d, exist_ok=True)
             data = json.dumps(doc, separators=(",", ":"))
@@ -267,7 +289,7 @@ class TileSet:
                 f.write(data)
             total += len(data)
         meta = {
-            "v": FORMAT_VERSION,
+            "v": fmt,
             "built": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d"),
             "source": source,
             "attribution": ATTRIBUTION,
@@ -279,6 +301,108 @@ class TileSet:
         with open(os.path.join(root, "meta.json"), "w", encoding="utf-8") as f:
             json.dump(meta, f, ensure_ascii=False, separators=(",", ":"))
         return meta
+
+
+# ---------------------------------------------------------------- 형식 v2 (작게)
+
+
+def local_id(x, y, i):
+    """s에 없는 노드의 id (조각 안에서만 씀)."""
+    return -(10 + (((x << 14) | y) << 20) + i)
+
+
+def _dp_keep(pts, keep, tol_m):
+    """Douglas–Peucker: pts=[(la,lo) E6], keep=[bool] 고정점. 남길 표시를 keep에 더함."""
+    n = len(pts)
+    if n < 3:
+        return
+    lat0 = pts[0][0] / 1e6
+    kx = math.cos(math.radians(lat0)) * 0.111319490793  # E6 경도 1 → m
+    ky = 0.111319490793                                    # E6 위도 1 → m
+
+    def xy(p):
+        return ((p[1] - pts[0][1]) * kx, (p[0] - pts[0][0]) * ky)
+
+    q = [xy(p) for p in pts]
+    stack = []
+    anchors = [i for i in range(n) if keep[i]]
+    for a, b in zip(anchors, anchors[1:]):
+        if b - a > 1:
+            stack.append((a, b))
+    while stack:
+        a, b = stack.pop()
+        ax, ay = q[a]; bx, by = q[b]
+        dx, dy = bx - ax, by - ay
+        l2 = dx * dx + dy * dy
+        best, bi = -1.0, -1
+        for i in range(a + 1, b):
+            px, py = q[i]
+            if l2 == 0:
+                dd = math.hypot(px - ax, py - ay)
+            else:
+                tt = max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / l2))
+                dd = math.hypot(px - (ax + tt * dx), py - (ay + tt * dy))
+            if dd > best:
+                best, bi = dd, i
+        if best > tol_m:
+            keep[bi] = True
+            if bi - a > 1:
+                stack.append((a, bi))
+            if b - bi > 1:
+                stack.append((bi, b))
+
+
+def encode_v2(x, y, t, tiles_of, uses, z=Z, tol_m=SIMPLIFY_M):
+    pos = t["n"]
+    ways = []
+    for kind, flags, ids in t["w"]:
+        keep = [i == 0 or i == len(ids) - 1 or tiles_of.get(n, 1) > 1 or uses.get(n, 1) > 1
+                for i, n in enumerate(ids)]
+        _dp_keep([pos[n] for n in ids], keep, tol_m)
+        ways.append((kind, flags, [n for n, k in zip(ids, keep) if k]))
+    # 노드 번호: way에 처음 나오는 순서 (차이가 대부분 1이 되게)
+    index, order = {}, []
+    for _k, _f, ids in ways:
+        for n in ids:
+            if n not in index:
+                index[n] = len(order)
+                order.append(n)
+    c, pla, plo = [], 0, 0
+    for n in order:
+        la, lo = pos[n]
+        c += [la - pla, lo - plo]
+        pla, plo = la, lo
+    s = [[index[n], n] for n in order if tiles_of.get(n, 1) > 1]
+    w = []
+    for kind, flags, ids in ways:
+        seq, prev = [], 0
+        for j, n in enumerate(ids):
+            i = index[n]
+            seq.append(i if j == 0 else i - prev)
+            prev = i
+        w.append([kind, flags, seq])
+    return {"v": 2, "z": z, "x": x, "y": y, "c": c, "s": s, "w": w}
+
+
+def decode_tile(doc):
+    """v1·v2 조각 → v1 모양 {"v","z","x","y","n":[[id,latE6,lonE6]],"w":[[kind,flags,[id..]]]}."""
+    if doc.get("v", 1) == 1:
+        return doc
+    x, y = doc["x"], doc["y"]
+    c = doc["c"]
+    shared = {i: nid for i, nid in doc.get("s", [])}
+    n, la, lo = [], 0, 0
+    for i in range(len(c) // 2):
+        la += c[2 * i]; lo += c[2 * i + 1]
+        n.append([shared.get(i, local_id(x, y, i)), la, lo])
+    w = []
+    for kind, flags, seq in doc["w"]:
+        ids, cur = [], 0
+        for j, d in enumerate(seq):
+            cur = d if j == 0 else cur + d
+            ids.append(n[cur][0])
+        w.append([kind, flags, ids])
+    return {"v": 1, "z": doc["z"], "x": x, "y": y, "n": n, "w": w}
 
 
 # ---------------------------------------------------------------- 읽기: XML (시험용)
