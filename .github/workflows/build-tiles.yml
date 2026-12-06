@@ -1,0 +1,89 @@
+# 이쪽이에요 / This Way — 걷는 길 지도 조각 만들기 (공개 저장소 hsleedds/this-way-map 용)
+# 매달 Geofabrik 한국 데이터를 받아 조각을 만들고, gh-pages 가지에 (이력 없이) 덮어 올린다.
+# → https://hsleedds.github.io/this-way-map/tiles/14/{x}/{y}.json
+name: build-tiles
+
+on:
+  schedule:
+    - cron: "17 18 3 * *"   # 매달 3일 18:17 UTC (한국 4일 새벽 3:17)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-tiles
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install pyosmium
+        run: pip install osmium
+
+      - name: Test (fixture)
+        run: python3 tests/test_pipeline.py
+
+      - name: Download South Korea extract (Geofabrik)
+        run: |
+          mkdir -p /tmp/osm
+          curl -fsSL --retry 3 -o /tmp/osm/kr.osm.pbf https://download.geofabrik.de/asia/south-korea-latest.osm.pbf
+          curl -fsSL --retry 3 -o /tmp/osm/kr.osm.pbf.md5 https://download.geofabrik.de/asia/south-korea-latest.osm.pbf.md5
+          echo "$(cut -d' ' -f1 /tmp/osm/kr.osm.pbf.md5)  /tmp/osm/kr.osm.pbf" | md5sum -c -
+          ls -l /tmp/osm/kr.osm.pbf
+
+      - name: Build tiles
+        run: |
+          SRC="Geofabrik south-korea-latest.osm.pbf (downloaded $(date -u +%Y-%m-%d))"
+          /usr/bin/time -v python3 tools/build_tiles.py /tmp/osm/kr.osm.pbf --out site --source "$SRC" 2> /tmp/time.txt
+          grep -E "Maximum resident|Elapsed" /tmp/time.txt || true
+
+      - name: Prepare site
+        run: |
+          touch site/.nojekyll   # Jekyll 처리 끄기 (파일이 많아서)
+          cat > site/index.html <<'HTML'
+          <!doctype html><meta charset="utf-8"><title>This Way map tiles</title>
+          <p>이쪽이에요 / This Way 걷는 길 지도 조각. 형식: <code>tiles/14/{x}/{y}.json</code>, 정보: <a href="tiles/meta.json">meta.json</a>.</p>
+          <p>Map data © OpenStreetMap contributors, available under the
+          <a href="https://www.openstreetmap.org/copyright">Open Database License (ODbL)</a>.</p>
+          HTML
+
+      - name: Publish to gh-pages (orphan, force push)
+        run: |
+          cd site
+          git init -q -b gh-pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "tiles $(date -u +%Y-%m-%d) from Geofabrik south-korea-latest"
+          git push -q --force "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" gh-pages
+
+      - name: Summary
+        run: |
+          COUNT=$(find site/tiles/14 -name '*.json' | wc -l)
+          BYTES=$(du -sb site/tiles | cut -f1)
+          GZ=$(find site/tiles/14 -name '*.json' -print0 | xargs -0 cat | gzip -6 | wc -c)
+          BIG=$(find site/tiles/14 -name '*.json' -printf '%s %p\n' | sort -n | tail -1)
+          {
+            echo "## 지도 조각"
+            echo ""
+            echo "| 항목 | 값 |"
+            echo "|---|---|"
+            echo "| 조각 수 | $COUNT |"
+            echo "| 전체 크기 | $(numfmt --to=iec $BYTES) ($BYTES B) |"
+            echo "| gzip 합계(전송 크기 대략) | $(numfmt --to=iec $GZ) |"
+            echo "| 가장 큰 조각 | $BIG |"
+            echo ""
+            echo '```json'
+            cat site/tiles/meta.json
+            echo ""
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

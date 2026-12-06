@@ -1,0 +1,183 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 이쪽이에요 지도 도구 시험용 손 그림 데이터 (실제 지도 아님). 원점 37.5700,126.9770 (서울 광화문 근처).
+     z14 조각 경계 lon 126.97998046875 (원점에서 동쪽 약 262 m) 를 primary·footway가 넘어감 → 조각 13970/6344 와 13971/6344. -->
+<osm version="0.6" generator="hand">
+  <node id="1001" lat="37.5700000" lon="126.9770000"/> <!-- (0,0) m P0 west end of main road -->
+  <node id="1002" lat="37.5700000" lon="126.9781346"/> <!-- (100,0) m -->
+  <node id="1003" lat="37.5700000" lon="126.9792693"> <!-- (200,0) m signalled crossing on main road -->
+    <tag k="highway" v="crossing"/>
+    <tag k="crossing" v="traffic_signals"/>
+  </node>
+  <node id="1004" lat="37.5700000" lon="126.9804039"/> <!-- (300,0) m east of z14 tile boundary (x~262 m) -->
+  <node id="1005" lat="37.5700000" lon="126.9815385"/> <!-- (400,0) m P4 -->
+  <node id="2001" lat="37.5710792" lon="126.9775673"/> <!-- (50,120) m footway corner -->
+  <node id="2002" lat="37.5710792" lon="126.9792693"/> <!-- (200,120) m footway / crossing branch -->
+  <node id="2003" lat="37.5710792" lon="126.9809712"/> <!-- (350,120) m footway corner -->
+  <node id="2101" lat="37.5700899" lon="126.9792693"/> <!-- (200,10) m kerb north -->
+  <node id="2102" lat="37.5699101" lon="126.9792693"/> <!-- (200,-10) m kerb south -->
+  <node id="2103" lat="37.5691007" lon="126.9792693"/> <!-- (200,-100) m south footway end -->
+  <node id="3001" lat="37.5700000" lon="126.9838078"/> <!-- (600,0) m Q0 top of steps -->
+  <node id="3002" lat="37.5694604" lon="126.9838078"/> <!-- (600,-60) m Q1 bottom of steps -->
+  <node id="3003" lat="37.5697302" lon="126.9842617"/> <!-- (640,-30) m ramp bend -->
+  <node id="3004" lat="37.5686510" lon="126.9838078"/> <!-- (600,-150) m S0 top of 2nd steps (no ramp) -->
+  <node id="3005" lat="37.5682014" lon="126.9838078"/> <!-- (600,-200) m S1 -->
+  <node id="3006" lat="37.5676618" lon="126.9838078"/> <!-- (600,-260) m south end -->
+  <node id="4001" lat="37.5695503" lon="126.9804039"/> <!-- (300,-50) m motorway only -->
+  <node id="4101" lat="37.5692805" lon="126.9770000"/> <!-- (0,-80) m private road with foot=yes -->
+  <node id="4201" lat="37.5692805" lon="126.9815385"/> <!-- (400,-80) m private road (excluded) -->
+  <node id="4301" lat="37.5705396" lon="126.9826732"/> <!-- (500,60) m trunk_link only -->
+  <node id="4401" lat="37.5717986" lon="126.9787019"/> <!-- (150,200) m construction only -->
+  <node id="4501" lat="37.5713490" lon="126.9826732"/> <!-- (500,150) m area polygon -->
+  <node id="4502" lat="37.5713490" lon="126.9832405"/> <!-- (550,150) m -->
+  <node id="4503" lat="37.5717986" lon="126.9832405"/> <!-- (550,200) m -->
+  <node id="4601" lat="37.5682014" lon="126.9821058"/> <!-- (450,-200) m foot=no path only -->
+  <node id="4602" lat="37.5677517" lon="126.9826732"/> <!-- (500,-250) m foot=no path only -->
+  <node id="4701" lat="37.5700000" lon="126.9849424"/> <!-- (700,0) m motorroad=yes trunk only -->
+  <node id="5001" lat="37.5700899" lon="126.9781346"/> <!-- (100,10) m underpass north -->
+  <node id="5002" lat="37.5699101" lon="126.9781346"/> <!-- (100,-10) m underpass south -->
+  <node id="5101" lat="37.5700899" lon="126.9804039"> <!-- (300,10) m footbridge elevator -->
+    <tag k="highway" v="elevator"/>
+  </node>
+  <node id="5102" lat="37.5699101" lon="126.9804039"/> <!-- (300,-10) m footbridge south -->
+  <way id="101"> <!-- primary, crosses tile boundary -->
+    <nd ref="1001"/>
+    <nd ref="1002"/>
+    <nd ref="1003"/>
+    <nd ref="1004"/>
+    <nd ref="1005"/>
+    <tag k="highway" v="primary"/>
+    <tag k="name" v="Main"/>
+  </way>
+  <way id="102"> <!-- footway detour (longer but cheaper than primary) -->
+    <nd ref="1001"/>
+    <nd ref="2001"/>
+    <nd ref="2002"/>
+    <nd ref="2003"/>
+    <nd ref="1005"/>
+    <tag k="highway" v="footway"/>
+  </way>
+  <way id="103"> <!-- sidewalk to crossing -->
+    <nd ref="2002"/>
+    <nd ref="2101"/>
+    <tag k="highway" v="footway"/>
+    <tag k="footway" v="sidewalk"/>
+  </way>
+  <way id="104"> <!-- signalled crossing -->
+    <nd ref="2101"/>
+    <nd ref="1003"/>
+    <nd ref="2102"/>
+    <tag k="highway" v="footway"/>
+    <tag k="footway" v="crossing"/>
+    <tag k="crossing" v="traffic_signals"/>
+  </way>
+  <way id="105">
+    <nd ref="2102"/>
+    <nd ref="2103"/>
+    <tag k="highway" v="footway"/>
+  </way>
+  <way id="106">
+    <nd ref="1005"/>
+    <nd ref="3001"/>
+    <tag k="highway" v="residential"/>
+  </way>
+  <way id="107"> <!-- short steps -->
+    <nd ref="3001"/>
+    <nd ref="3002"/>
+    <tag k="highway" v="steps"/>
+  </way>
+  <way id="108"> <!-- ramp, a bit longer -->
+    <nd ref="3001"/>
+    <nd ref="3003"/>
+    <nd ref="3002"/>
+    <tag k="highway" v="footway"/>
+    <tag k="incline" v="down"/>
+  </way>
+  <way id="109">
+    <nd ref="3002"/>
+    <nd ref="3004"/>
+    <tag k="highway" v="footway"/>
+  </way>
+  <way id="110"> <!-- steps with no alternative -->
+    <nd ref="3004"/>
+    <nd ref="3005"/>
+    <tag k="highway" v="steps"/>
+  </way>
+  <way id="111">
+    <nd ref="3005"/>
+    <nd ref="3006"/>
+    <tag k="highway" v="path"/>
+  </way>
+  <way id="201"> <!-- EXCLUDED motorway -->
+    <nd ref="1001"/>
+    <nd ref="4001"/>
+    <nd ref="3001"/>
+    <tag k="highway" v="motorway"/>
+  </way>
+  <way id="202"> <!-- private but foot=yes: kept -->
+    <nd ref="1001"/>
+    <nd ref="4101"/>
+    <tag k="highway" v="service"/>
+    <tag k="access" v="private"/>
+    <tag k="foot" v="yes"/>
+  </way>
+  <way id="203"> <!-- EXCLUDED private -->
+    <nd ref="1005"/>
+    <nd ref="4201"/>
+    <tag k="highway" v="service"/>
+    <tag k="access" v="private"/>
+  </way>
+  <way id="204"> <!-- EXCLUDED trunk_link -->
+    <nd ref="1005"/>
+    <nd ref="4301"/>
+    <tag k="highway" v="trunk_link"/>
+  </way>
+  <way id="205"> <!-- EXCLUDED construction -->
+    <nd ref="2001"/>
+    <nd ref="4401"/>
+    <tag k="highway" v="construction"/>
+  </way>
+  <way id="206"> <!-- EXCLUDED area -->
+    <nd ref="4501"/>
+    <nd ref="4502"/>
+    <nd ref="4503"/>
+    <nd ref="4501"/>
+    <tag k="highway" v="pedestrian"/>
+    <tag k="area" v="yes"/>
+  </way>
+  <way id="207"> <!-- EXCLUDED foot=no -->
+    <nd ref="4601"/>
+    <nd ref="4602"/>
+    <tag k="highway" v="path"/>
+    <tag k="foot" v="no"/>
+  </way>
+  <way id="208"> <!-- EXCLUDED motorroad -->
+    <nd ref="3001"/>
+    <nd ref="4701"/>
+    <tag k="highway" v="trunk"/>
+    <tag k="motorroad" v="yes"/>
+  </way>
+  <way id="301"> <!-- underpass -> kind 8 flag 2 -->
+    <nd ref="5001"/>
+    <nd ref="5002"/>
+    <tag k="highway" v="footway"/>
+    <tag k="tunnel" v="yes"/>
+    <tag k="layer" v="-1"/>
+  </way>
+  <way id="302"> <!-- footbridge with elevator -> kind 8 flags 4|8 -->
+    <nd ref="5101"/>
+    <nd ref="5102"/>
+    <tag k="highway" v="footway"/>
+    <tag k="bridge" v="yes"/>
+    <tag k="layer" v="1"/>
+  </way>
+  <way id="303"> <!-- tertiary -->
+    <nd ref="4101"/>
+    <nd ref="5002"/>
+    <tag k="highway" v="tertiary"/>
+  </way>
+  <way id="304"> <!-- trunk kind 5 (4201 stays reachable via this) -->
+    <nd ref="4201"/>
+    <nd ref="4701"/>
+    <tag k="highway" v="trunk"/>
+  </way>
+</osm>
