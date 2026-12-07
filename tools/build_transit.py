@@ -627,6 +627,15 @@ def collect_seoul_subway(f, net, log):
                            "info": _shape(raw_i, "SearchInfoBySubwayNameService", info)}
     print("transit: 지하철 응답 모양", json.dumps(log["subway_shape"], ensure_ascii=False), flush=True)
     stations = parse_subway(master, info)
+    # 진단: 짝이 안 맞는 역 이름(공개 역 이름뿐, 비밀 없음) 몇 개씩
+    try:
+        mk = {(norm_line(r.get("ROUTE")), norm_station(r.get("BLDN_NM"))) for r in master}
+        ik = {(norm_line(r.get("LINE_NUM")), norm_station(r.get("STATION_NM"))) for r in info}
+        log["subway_unmatched"] = {"master_only": sorted(mk - ik)[:25], "info_only": sorted(ik - mk)[:25],
+                                   "master_lines": sorted({k[0] for k in mk})[:40], "info_lines": sorted({k[0] for k in ik})[:40]}
+        print("transit: 지하철 짝 안 맞음", json.dumps(log["subway_unmatched"], ensure_ascii=False), flush=True)
+    except Exception:  # noqa: BLE001
+        pass
     by_line = {}
     for s in stations:
         by_line.setdefault(s["line"], []).append(s)
