@@ -5,6 +5,7 @@
 ## 현재 상태
 - 도구 완성: `tools/build_tiles.py`(OSM pbf → z14 JSON 조각), `tools/route_ref.py`(기준 경로 계산기), `tests/`(시험 14개 + 공용 경로 시험 vectors.json 6문제 — 갤럭시·아이폰·웹 구현이 모두 일치).
 - **대중교통 조각 v1(12-07, 아직 실제 실행 전)**: `tools/build_transit.py`(공공데이터 → `transit/routes.json` + `transit/13/{x}/{y}.json`), `tools/transit_ref.py`(배차 기반 RAPTOR 기준 계산기), `tests/test_transit.py`(시험 19개, 가짜 API 응답 `tests/transit_fixture/raw.json`) + 공용 벡터 `tests/transit_vectors.json`(11문제, 네트워크 `tests/transit_fixture/transit/`). 형식 약속 `docs/TRANSIT_CONTRACT.md`(관리자 창) · 자세히 `docs/TRANSIT_FORMAT.md`. 출처 표시 「출처: 공공데이터포털·서울 열린데이터광장(공공누리 1유형)」 필수.
+- **지역: 지금은 서울만(HS 12-08 01:53 「일단 서울만으로 하자」)** — `--tago-prefix` 기본 비움(경기 31 등은 나중에). 지방·도시 간(KTX·SRT·고속·시외버스) 계획은 SPEC에 적어 두고 보류.
 - **대중교통 v1.1(12-07 21:05)**: 자정 넘어(운행일 04:00~03:59, 00–03시는 앞날 24:00+, 막차<첫차면 "24:30"처럼 +24h), 공휴일(`data/holidays_kr.json` 2026·2027 → `transit/holidays.json`, 공휴일 → su), 지하철 출구 `ex`(엘리베이터 출구 +150 m까지 우선, 걷기 다리 `exit`·`exit_flags`). 시험 26개, 벡터 18문제(v1 11개 그대로) + day_type_cases 15개. 실시간 도착은 HS 서버 결정 전이라 안 함.
 - 대중교통 키(HS가 신청 → 저장소 Settings → Secrets → Actions): `DATA_GO_KR_KEY`(공공데이터포털: 서울특별시_노선정보조회 서비스 + 국토교통부_(TAGO)_버스노선정보 활용신청), `SEOUL_OPENAPI_KEY`(서울 열린데이터광장 일반 인증키). 키 없으면 그 출처만 건너뛰고 걷는 길 조각은 그대로 올라감(continue-on-error).
 - 2026-12-07 첫 실행 성공(5분, 메모리 4.7GB): 길 1,853,344개 중 1,764,616개, **조각 27,485개, 817MB**(압축 전) → gh-pages 올림. Pages 켜기는 HS가 설정에서(이 작업 환경은 Pages API 막힘).

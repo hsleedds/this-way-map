@@ -736,8 +736,9 @@ def build(out_dir, fetcher, made=None, tago_prefixes=("31",), exit_service=SEOUL
     if offline or os.environ.get("DATA_GO_KR_KEY"):
         collect_seoul_bus(fetcher, net, log)
         sources.append("서울특별시_노선정보조회 서비스(공공데이터포털)")
-        collect_tago(fetcher, net, log, tago_prefixes)
-        sources.append("국토교통부_(TAGO)_버스노선정보(공공데이터포털)")
+        if tago_prefixes:   # (HS 12-08 01:53 「일단 서울만」) 기본은 비어 있음 → 경기·지방 TAGO 안 받음
+            collect_tago(fetcher, net, log, tago_prefixes)
+            sources.append("국토교통부_(TAGO)_버스노선정보(공공데이터포털)")
     else:
         print("DATA_GO_KR_KEY 없음 → 버스 건너뜀", file=sys.stderr)
     if offline or os.environ.get("SEOUL_OPENAPI_KEY"):
@@ -764,7 +765,7 @@ def main():
     ap.add_argument("--offline", help="raw.json(요청 키 → 응답) — 시험용")
     ap.add_argument("--cache", help="받은 응답 저장 폴더(다시 실행 때 재사용)")
     ap.add_argument("--max-calls", type=int, default=20000)
-    ap.add_argument("--tago-prefix", default="31", help="TAGO 도시코드 머리(쉼표). 31 = 경기")
+    ap.add_argument("--tago-prefix", default="", help="TAGO 도시코드 머리(쉼표). 31 = 경기. 비우면 TAGO 안 받음(지금 서울만, HS 12-08)")
     ap.add_argument("--made")
     ap.add_argument("--exit-service", default=os.environ.get("SEOUL_EXIT_SERVICE", SEOUL_EXIT_SERVICE),
                     help="서울 열린데이터광장 지하철 출입구 서비스 이름(빈 값 = 안 받음)")
@@ -776,7 +777,7 @@ def main():
     if a.offline:
         with open(a.offline, encoding="utf-8") as f:
             offline = json.load(f)
-    meta = build(a.out, Fetcher(offline, a.cache, a.max_calls), a.made, tuple(a.tago_prefix.split(",")),
+    meta = build(a.out, Fetcher(offline, a.cache, a.max_calls), a.made, tuple(p for p in a.tago_prefix.split(",") if p),
                  a.exit_service, a.elev_service, a.holidays)
     print(json.dumps(meta, ensure_ascii=False, indent=1))
     return 0 if meta else 1
