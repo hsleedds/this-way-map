@@ -345,12 +345,28 @@ def norm_station(s):
     return s.strip()
 
 
+# 역사마스터 ROUTE(철도 노선 이름) → 역명 검색 LINE_NUM(승객용 호선 이름) (12-08 실제 응답으로 확인)
+MASTER_LINE_ALIAS = {
+    "7호선(인천)": "7호선", "9호선(연장)": "9호선", "신분당선(연장)": "신분당선", "신분당선(연장2)": "신분당선",
+    "경부선": "1호선", "경원선": "1호선", "경인선": "1호선", "장항선": "1호선",
+    "안산선": "4호선", "과천선": "4호선", "진접선": "4호선", "일산선": "3호선", "별내선": "8호선",
+    "분당선": "수인분당선", "수인선": "수인분당선", "중앙선": "경의선", "경의중앙선": "경의선",
+    "공항철도1호선": "공항철도", "김포골드라인": "김포도시철도", "에버라인선": "용인경전철",
+    "우이신설선": "우이신설경전철", "의정부선": "의정부경전철", "인천1호선": "인천선", "수도권 광역급행철도": "GTX-A",
+}
+
+
+def master_line(route):
+    line = norm_line(route)
+    return MASTER_LINE_ALIAS.get(line, line)
+
+
 def parse_subway(master_rows, info_rows):
     """역사마스터(좌표) + 역명 검색(FR_CODE·영문) → [{cd, line, name, en, fr, lat, lon}]. 좌표 없는 역은 뺌."""
     pos = {}
     for r in master_rows:
         try:
-            pos[(norm_line(r.get("ROUTE")), norm_station(r.get("BLDN_NM")))] = (float(r["LAT"]), float(r["LOT"]))
+            pos[(master_line(r.get("ROUTE")), norm_station(r.get("BLDN_NM")))] = (float(r["LAT"]), float(r["LOT"]))
         except (KeyError, TypeError, ValueError):
             continue
     out = []
@@ -629,7 +645,7 @@ def collect_seoul_subway(f, net, log):
     stations = parse_subway(master, info)
     # 진단: 짝이 안 맞는 역 이름(공개 역 이름뿐, 비밀 없음) 몇 개씩
     try:
-        mk = {(norm_line(r.get("ROUTE")), norm_station(r.get("BLDN_NM"))) for r in master}
+        mk = {(master_line(r.get("ROUTE")), norm_station(r.get("BLDN_NM"))) for r in master}
         ik = {(norm_line(r.get("LINE_NUM")), norm_station(r.get("STATION_NM"))) for r in info}
         log["subway_unmatched"] = {"master_only": sorted(mk - ik)[:25], "info_only": sorted(ik - mk)[:25],
                                    "master_lines": sorted({k[0] for k in mk})[:40], "info_lines": sorted({k[0] for k in ik})[:40]}
