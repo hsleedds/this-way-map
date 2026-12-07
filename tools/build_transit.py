@@ -140,6 +140,11 @@ class Fetcher:
         self.max_calls = max_calls
         self.calls = 0
         self.errors = []
+        self.fails = {}       # 출처별 연속 실패 수 — 5번 연속 실패하면 그 출처는 그만(해외 IP 차단 등)
+        self.ok = {}
+        self.dead = set()
+        self.t0 = time.time()
+        self.budget_s = float(os.environ.get("TRANSIT_TIME_BUDGET_S", "2400"))   # 전체 40분 넘으면 그만(받은 것까지로 조각 만듦)
 
     @staticmethod
     def key(src, op, params):
@@ -158,20 +163,37 @@ class Fetcher:
         if self.calls >= self.max_calls:
             self.errors.append("호출 한도 " + k)
             return None
+        if src in self.dead:
+            return None
+        if time.time() - self.t0 > self.budget_s:
+            if "시간 한도" not in self.errors:
+                self.errors.append("시간 한도")
+            return None
         url = self._url(src, op, params)
         if url is None:
             return None
         data = None
-        for attempt in range(3):
+        for attempt in range(2):
             self.calls += 1
             try:
-                with urllib.request.urlopen(url, timeout=30) as r:
+                with urllib.request.urlopen(url, timeout=12) as r:
                     data = json.loads(r.read().decode("utf-8"))
                 break
             except Exception as e:  # noqa: BLE001 — 키가 든 URL은 남기지 않음
-                if attempt == 2:
-                    self.errors.append("%s %s" % (k, type(e).__name__))
-                time.sleep(1 + attempt)
+                if attempt == 1:
+                    self.errors.append("%s:%s %s" % (src, op, type(e).__name__))
+                time.sleep(1)
+        if data is None:
+            self.fails[src] = self.fails.get(src, 0) + 1
+            if self.fails[src] >= 5 and not self.ok.get(src):
+                self.dead.add(src)
+                self.errors.append("%s 처음부터 5번 연속 실패 → 이 출처 건너뜀" % src)
+                print("transit: %s 연결 안 됨 → 건너뜀" % src, flush=True)
+        else:
+            self.fails[src] = 0
+            self.ok[src] = self.ok.get(src, 0) + 1
+            if self.calls % 100 == 0:
+                print("transit: 호출 %d번, 성공 %s, %.0f초" % (self.calls, dict(self.ok), time.time() - self.t0), flush=True)
         time.sleep(0.05)
         if data is not None and path:
             os.makedirs(self.cache_dir, exist_ok=True)
