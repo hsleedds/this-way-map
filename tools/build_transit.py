@@ -609,9 +609,23 @@ def collect_tago(f, net, log, prefixes=("31",)):
 
 
 def collect_seoul_subway(f, net, log):
-    master = seoulopen_rows(f.get("seoulopen", "subwayStationMaster", {"start": 1, "end": 1000}), "subwayStationMaster")
-    info = seoulopen_rows(f.get("seoulopen", "SearchInfoBySubwayNameService", {"start": 1, "end": 1000}),
-                          "SearchInfoBySubwayNameService")
+    raw_m = f.get("seoulopen", "subwayStationMaster", {"start": 1, "end": 1000})
+    raw_i = f.get("seoulopen", "SearchInfoBySubwayNameService", {"start": 1, "end": 1000})
+    master = seoulopen_rows(raw_m, "subwayStationMaster")
+    info = seoulopen_rows(raw_i, "SearchInfoBySubwayNameService")
+    # 진단(값 없이 모양만): 응답 맨 위 열쇠·결과 코드·첫 줄 열쇠
+    def _shape(raw, op, rows):
+        if raw is None:
+            return "응답 없음(연결 실패)"
+        top = list(raw.keys())[:5] if isinstance(raw, dict) else type(raw).__name__
+        body = raw.get(op) if isinstance(raw, dict) else None
+        code = ((body or {}).get("RESULT") or raw.get("RESULT") or {}) if isinstance(raw, dict) else {}
+        return {"top": top, "code": code.get("CODE") if isinstance(code, dict) else None,
+                "msg": (code.get("MESSAGE") or "")[:80] if isinstance(code, dict) else None,
+                "rows": len(rows), "row_keys": sorted(rows[0].keys())[:20] if rows else []}
+    log["subway_shape"] = {"master": _shape(raw_m, "subwayStationMaster", master),
+                           "info": _shape(raw_i, "SearchInfoBySubwayNameService", info)}
+    print("transit: 지하철 응답 모양", json.dumps(log["subway_shape"], ensure_ascii=False), flush=True)
     stations = parse_subway(master, info)
     by_line = {}
     for s in stations:
