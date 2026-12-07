@@ -45,6 +45,13 @@
     그중 (d, ex 안 순서) 가장 작은 것, 없으면 전체에서 (d, ex 안 순서) 가장 작은 것. 걷기 m = 그 d.
     목표점 = 출발 걷기면 출발지, 도착 걷기면 목적지. 환승 걷기(xfer)는 출구를 안 씀.
  9. 실시간 도착은 v1.1에도 없음(서버 결정 전). 넣을 자리: ride 다리의 board(S/T 뒤 값)·정류장 no로 조회.
+10. 도착 시각 맞추기(v1.2, HS 12-08 00:59) latest_departure(…, date, arrive_by): 기준 = date 00:00,
+    A = secs(arrive_by). 출발 D = A − 180분 + 5분 × i (i = 0…36, 마지막 = A). D의 날짜 = date + floor(D/86400)일,
+    시각 = D mod 86400 → plan(그 날짜, 그 시각)(운행일·공휴일·자정 규칙 2 그대로). 각 option의 도착 = D + totalSec.
+    도착 ≤ A인 것만. 노선 조합(ride 다리 route id 차례, 걷기만 = 빈 조합)마다 (출발 늦은 것, 환승 적은 것,
+    totalSec 작은 것, scoreSec 작은 것) 가장 좋은 하나 → 같은 순서(같으면 조합 route id 사전순)로 최대 3개. 없으면 빈 목록.
+    결과 = option + depart_date·depart("HH:MM")·arrive_date·arrive("HH:MM", 실제 날짜의 시각).
+    기다림이 배차/2 어림이라 화면에 「여유 있게 5~10분 일찍」 한 줄.
 
 사용:
   python3 tools/transit_ref.py --net tests/transit_fixture/transit --from 37.57,126.977 --to 37.58,126.99 --day wk --time 08:00
@@ -70,6 +77,8 @@ MAX_OPTIONS = 3
 DAYS = ("wk", "sa", "su")
 SERVICE_DAY_START = 4 * 3600   # 운행일 시작 04:00
 ELEV_EXTRA_M = 150             # 엘리베이터 출구면 이만큼 더 걸어도 고름
+ARRIVE_WINDOW_MIN = 180        # v1.2 도착 시각 맞추기: arrive_by 180분 전부터
+ARRIVE_STEP_MIN = 5            # 5분 간격
 
 
 def rnd(x):
@@ -333,6 +342,36 @@ def plan(routes_doc, get_tile, o_lat, o_lon, d_lat, d_lon, day="wk", time_hm="08
     return {"options": options}
 
 
+def _hm(sec):
+    return "%02d:%02d" % ((sec // 3600) % 24, (sec % 3600) // 60)
+
+
+def latest_departure(routes_doc, get_tile, o_lat, o_lon, d_lat, d_lon, date, arrive_by, pace=PACE, holidays=None):
+    """규칙 10: arrive_by("HH:MM", date 날짜)까지 도착하는 가장 늦은 출발 — 노선 조합별 최대 3개."""
+    base = datetime.date.fromisoformat(date)
+    a = secs(arrive_by)
+    best = {}
+    for i in range(ARRIVE_WINDOW_MIN // ARRIVE_STEP_MIN + 1):
+        dep = a - ARRIVE_WINDOW_MIN * 60 + ARRIVE_STEP_MIN * 60 * i
+        day_off, tod = divmod(dep, 86400)
+        d_date = (base + datetime.timedelta(days=day_off)).isoformat()
+        res = plan(routes_doc, get_tile, o_lat, o_lon, d_lat, d_lon, "wk", _hm(tod), pace, d_date, holidays)
+        for op in res["options"]:
+            arr = dep + op["totalSec"]
+            if arr > a:
+                continue
+            combo = tuple(l["route"] for l in op["legs"] if l["leg"] == "ride")
+            key = (-dep, op["transfers"], op["totalSec"], op["scoreSec"])
+            if combo not in best or key < best[combo][0]:
+                ad, at = divmod(arr, 86400)
+                item = dict(op)
+                item.update({"depart_date": d_date, "depart": _hm(tod),
+                             "arrive_date": (base + datetime.timedelta(days=ad)).isoformat(), "arrive": _hm(at)})
+                best[combo] = (key, combo, item)
+    out = sorted(best.values(), key=lambda b: (b[0], b[1]))
+    return [b[2] for b in out[:MAX_OPTIONS]]
+
+
 def legs_of(L, routes, stops):
     chain = []
     while L is not None:
@@ -375,11 +414,15 @@ def main():
     ap.add_argument("--date", help="YYYY-MM-DD (주면 day 대신 운행일·공휴일 규칙)")
     ap.add_argument("--time", default="08:00")
     ap.add_argument("--pace", type=float, default=PACE)
+    ap.add_argument("--arrive-by", help="HH:MM (date 필요) → 규칙 10 가장 늦은 출발")
     a = ap.parse_args()
     routes, tile = dir_loader(a.net)
     o = [float(v) for v in a.o.split(",")]
     d = [float(v) for v in a.d.split(",")]
-    res = plan(routes, tile, o[0], o[1], d[0], d[1], a.day, a.time, a.pace, a.date, load_holidays(a.net))
+    if a.arrive_by:
+        res = latest_departure(routes, tile, o[0], o[1], d[0], d[1], a.date, a.arrive_by, a.pace, load_holidays(a.net))
+    else:
+        res = plan(routes, tile, o[0], o[1], d[0], d[1], a.day, a.time, a.pace, a.date, load_holidays(a.net))
     print(json.dumps(res, ensure_ascii=False, indent=1))
 
 

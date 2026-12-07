@@ -362,6 +362,77 @@ def _():
     assert slow["options"][0]["totalSec"] > RES["direct_bus"]["options"][0]["totalSec"]
 
 
+# ---------------------------------------------------------------- v1.2 도착 시각 맞추기 (규칙 10, HS 12-08 00:59)
+
+ARRIVE_CASES = [
+    ("arrive_pareto", "09:00까지 → 100→200 환승(08:35 출발) · 마포01(08:30) 두 조합", (0, 50), (1000, 800), "2026-12-09", "09:00"),
+    ("arrive_direct", "09:00까지 버스 한 번 → 08:40 출발 08:57 도착", (0, 50), (2000, 50), "2026-12-09", "09:00"),
+    ("arrive_after_midnight", "토 00:20까지 → 00:00 출발(금 운행일 24:00, 막차 24:30 전)", (0, 50), (2000, 50), "2026-12-12", "00:20"),
+    ("arrive_cross_midnight_holiday", "12-26 00:30까지 → 성탄절 23:50 출발(앞날, su 배차) 9호선→3호선", (-2000, 650), (1060, 3050),
+     "2026-12-26", "00:30"),
+    ("arrive_holiday", "성탄절 15:00까지 → 경기 300번 30분 배차", (0, 50), (3650, 150), "2026-12-25", "15:00"),
+    ("arrive_walk_only", "가까움 → 걷기만, 11:55 출발", (0, 80), (0, -100), "2026-12-09", "12:00"),
+    ("arrive_none", "정류장 없음 → 빈 목록", (0, 20000), (0, 0), "2026-12-09", "12:00"),
+    ("arrive_first_bus", "05:00까지 → 첫차(04:30) 뒤 04:40 출발", (0, 50), (2000, 50), "2026-12-09", "05:00"),
+]
+
+
+def run_arrive(case):
+    _, _, o, d, date, ab = case
+    (olat, olon), (dlat, dlon) = ll(*o), ll(*d)
+    return tr.latest_departure(ROUTES, TILE, olat, olon, dlat, dlon, date, ab, holidays=HOL), (olat, olon), (dlat, dlon)
+
+
+ARES = {c[0]: run_arrive(c)[0] for c in ARRIVE_CASES}
+
+
+def combos(res):
+    return [tuple(l["route"] for l in x["legs"] if l["leg"] == "ride") for x in res]
+
+
+@check("도착 맞추기: 모든 결과는 도착 ≤ arrive_by, 조합은 서로 다름, 최대 3개")
+def _():
+    for c in ARRIVE_CASES:
+        res = ARES[c[0]]
+        assert len(res) <= 3 and len(set(combos(res))) == len(res), c[0]
+        for x in res:
+            assert (x["arrive_date"], x["arrive"]) <= (c[4], c[5]), (c[0], x["arrive"])
+
+
+@check("도착 맞추기: 출발이 늦은 순 · 두 조합(환승 08:35, 마포01 08:30)")
+def _():
+    r = ARES["arrive_pareto"]
+    assert [(x["depart"], x["arrive"], x["transfers"]) for x in r] == [("08:35", "08:58", 1), ("08:30", "08:57", 0)]
+    assert combos(r) == [("B100100001", "B100100002"), ("B100100003",)]
+    assert [(x["depart"], x["arrive"]) for x in ARES["arrive_direct"]] == [("08:40", "08:57")]
+
+
+@check("도착 맞추기: 5분 늦게 출발하면 늦음 (가장 늦은 출발이 맞음)")
+def _():
+    (olat, olon), (dlat, dlon) = ll(0, 50), ll(2000, 50)
+    late = tr.plan(ROUTES, TILE, olat, olon, dlat, dlon, time_hm="08:45", date="2026-12-09", holidays=HOL)["options"]
+    assert all(tr.secs("08:45") + o["totalSec"] > tr.secs("09:00") for o in late if o["rides"] == 1)
+
+
+@check("도착 맞추기: 자정 — 앞날 출발·운행일 규칙·공휴일(su) 그대로")
+def _():
+    r = ARES["arrive_after_midnight"][0]
+    assert (r["depart_date"], r["depart"], r["arrive"]) == ("2026-12-12", "00:00", "00:17")
+    x = ARES["arrive_cross_midnight_holiday"][0]
+    assert (x["depart_date"], x["depart"], x["arrive_date"], x["arrive"]) == ("2026-12-25", "23:50", "2026-12-26", "00:15")
+    assert combos([x]) == [("L9호선", "L3호선")]
+    h = ARES["arrive_holiday"][0]
+    assert h["depart"] == "14:10" and [l["wait"] for l in h["legs"] if l["leg"] == "ride"][-1] == 15.0
+
+
+@check("도착 맞추기: 걷기만 · 없음 · 첫차")
+def _():
+    w = ARES["arrive_walk_only"]
+    assert len(w) == 1 and w[0]["rides"] == 0 and w[0]["depart"] == "11:55"
+    assert ARES["arrive_none"] == []
+    assert ARES["arrive_first_bus"][0]["depart"] == "04:40"
+
+
 # ---------------------------------------------------------------- 내보내기
 
 def export_vectors():
@@ -385,6 +456,12 @@ def export_vectors():
         "compare": "options 개수·순서, 각 option의 rides·transfers·totalSec·scoreSec·arrive, legs의 leg·to·m·s·route·board·alight·stops·wait·exit·exit_flags (분 값은 rnd(초/6)/10)",
         "day": "wk 평일 · sa 토 · su 일·공휴일",
         "cases": cases,
+        "v1_2": "12-08 00:59 — arrive_by_cases: latest_departure(origin, dest, date, arrive_by) 규칙 10. "
+                "비교: 개수·순서, 각 항목의 depart_date·depart·arrive_date·arrive·rides·transfers·totalSec·scoreSec, ride 다리 route 차례",
+        "arrive_by_cases": [
+            {"name": c[0], "note": c[1], "origin": {"lat": o[0], "lon": o[1]}, "dest": {"lat": d[0], "lon": d[1]},
+             "date": c[4], "arrive_by": c[5], "pace": 0.9, "expect": res}
+            for c in ARRIVE_CASES for res, o, d in [run_arrive(c)]],
     }
     with open(os.path.join(HERE, "transit_vectors.json"), "w", encoding="utf-8") as f:
         json.dump(doc, f, ensure_ascii=False, indent=1)
@@ -400,6 +477,11 @@ def _():
     for c in doc["cases"]:
         got = tr.plan(ROUTES, TILE, c["origin"]["lat"], c["origin"]["lon"], c["dest"]["lat"], c["dest"]["lon"],
                       c["day"], c["time"], c["pace"], c.get("date"), HOL)
+        assert got == c["expect"], c["name"]
+    assert len(doc["arrive_by_cases"]) >= 4
+    for c in doc["arrive_by_cases"]:
+        got = tr.latest_departure(ROUTES, TILE, c["origin"]["lat"], c["origin"]["lon"], c["dest"]["lat"], c["dest"]["lon"],
+                                  c["date"], c["arrive_by"], c["pace"], HOL)
         assert got == c["expect"], c["name"]
 
 

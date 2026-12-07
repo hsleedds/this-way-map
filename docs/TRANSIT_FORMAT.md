@@ -68,6 +68,12 @@
 - 분 = rnd(초/6)/10. 세 앱은 `tests/transit_vectors.json`의 초 값(`s`, `totalSec`, `scoreSec`)까지 같아야 함.
   v1.1 벡터: 케이스에 `date`가 있으면 그것으로(공휴일 = `transit_fixture/transit/holidays.json`), `day_type_cases`
   (date·time → service_date·day·t0)도 맞출 것.
+- **도착 시각 맞추기(v1.2, HS 12-08 00:59)** `latest_departure(o, d, date, arrive_by)`: A = arrive_by 초(date 00:00 기준),
+  출발 D = A−180분 … A를 5분 간격(37번)으로 plan(date + ⌊D/86400⌋일, D mod 86400) — 운행일·공휴일·자정 규칙 그대로.
+  도착 D+totalSec ≤ A 인 option만, 노선 조합(ride route id 차례, 걷기만 = 빈 조합)마다 (출발 늦은 것 → 환승 적은 것 →
+  totalSec → scoreSec) 최선 하나, 같은 순서(같으면 조합 사전순)로 최대 3개, 없으면 `[]`.
+  항목 = option + `depart_date`·`depart`·`arrive_date`·`arrive`(실제 날짜의 HH:MM). 기다림이 배차/2 어림이라
+  화면에 「여유 있게 5~10분 일찍」. 벡터 `arrive_by_cases`(8개).
 - 실시간 도착: v1.1에도 없음(HS 서버 결정 전). 자리만 — ride 다리 `board`(S/T 뒤 값)·정류장 `no`로 나중에 조회,
   결과 키 `rt`는 예약(지금 안 씀). 앱은 모르는 키를 무시.
 

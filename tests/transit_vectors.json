@@ -1303,5 +1303,552 @@
     ]
    }
   }
+ ],
+ "v1_2": "12-08 00:59 — arrive_by_cases: latest_departure(origin, dest, date, arrive_by) 규칙 10. 비교: 개수·순서, 각 항목의 depart_date·depart·arrive_date·arrive·rides·transfers·totalSec·scoreSec, ride 다리 route 차례",
+ "arrive_by_cases": [
+  {
+   "name": "arrive_pareto",
+   "note": "09:00까지 → 100→200 환승(08:35 출발) · 마포01(08:30) 두 조합",
+   "origin": {
+    "lat": 37.5704497,
+    "lon": 126.977
+   },
+   "dest": {
+    "lat": 37.5771946,
+    "lon": 126.9883463
+   },
+   "date": "2026-12-09",
+   "arrive_by": "09:00",
+   "pace": 0.9,
+   "expect": [
+    {
+     "legs": [
+      {
+       "leg": "walk",
+       "to": "S101001",
+       "m": 65,
+       "min": 1.2,
+       "s": 72
+      },
+      {
+       "leg": "ride",
+       "route": "B100100001",
+       "name": "100",
+       "type": "bus",
+       "board": "S101001",
+       "alight": "S101003",
+       "board_n": "가정류장",
+       "alight_n": "중앙정류장",
+       "stops": 2,
+       "wait": 4.0,
+       "hw": 8,
+       "min": 5.3,
+       "s": 318,
+       "dir_to": "동쪽끝"
+      },
+      {
+       "leg": "ride",
+       "route": "B100100002",
+       "name": "200",
+       "type": "bus",
+       "board": "S101003",
+       "alight": "S102004",
+       "board_n": "중앙정류장",
+       "alight_n": "북쪽정류장",
+       "stops": 1,
+       "wait": 7.5,
+       "hw": 15,
+       "min": 3.9,
+       "s": 232,
+       "dir_to": "북쪽끝"
+      },
+      {
+       "leg": "walk",
+       "to": "dest",
+       "m": 65,
+       "min": 1.2,
+       "s": 72
+      }
+     ],
+     "rides": 2,
+     "transfers": 1,
+     "totalMin": 23.1,
+     "totalSec": 1384,
+     "score": 32.3,
+     "scoreSec": 1936.0,
+     "walkM": 130,
+     "walkMin": 2.4,
+     "arrive": "08:58",
+     "depart_date": "2026-12-09",
+     "depart": "08:35",
+     "arrive_date": "2026-12-09"
+    },
+    {
+     "legs": [
+      {
+       "leg": "walk",
+       "to": "S101001",
+       "m": 65,
+       "min": 1.2,
+       "s": 72
+      },
+      {
+       "leg": "ride",
+       "route": "B100100003",
+       "name": "마포01",
+       "type": "bus",
+       "board": "S101001",
+       "alight": "S102004",
+       "board_n": "가정류장",
+       "alight_n": "북쪽정류장",
+       "stops": 6,
+       "wait": 15.0,
+       "hw": 30,
+       "min": 10.2,
+       "s": 612,
+       "dir_to": "북쪽정류장"
+      },
+      {
+       "leg": "walk",
+       "to": "dest",
+       "m": 65,
+       "min": 1.2,
+       "s": 72
+      }
+     ],
+     "rides": 1,
+     "transfers": 0,
+     "totalMin": 27.6,
+     "totalSec": 1656,
+     "score": 28.8,
+     "scoreSec": 1728.0,
+     "walkM": 130,
+     "walkMin": 2.4,
+     "arrive": "08:57",
+     "depart_date": "2026-12-09",
+     "depart": "08:30",
+     "arrive_date": "2026-12-09"
+    }
+   ]
+  },
+  {
+   "name": "arrive_direct",
+   "note": "09:00까지 버스 한 번 → 08:40 출발 08:57 도착",
+   "origin": {
+    "lat": 37.5704497,
+    "lon": 126.977
+   },
+   "dest": {
+    "lat": 37.5704497,
+    "lon": 126.9996927
+   },
+   "date": "2026-12-09",
+   "arrive_by": "09:00",
+   "pace": 0.9,
+   "expect": [
+    {
+     "legs": [
+      {
+       "leg": "walk",
+       "to": "S101001",
+       "m": 65,
+       "min": 1.2,
+       "s": 72
+      },
+      {
+       "leg": "ride",
+       "route": "B100100001",
+       "name": "100",
+       "type": "bus",
+       "board": "S101001",
+       "alight": "S101005",
+       "board_n": "가정류장",
+       "alight_n": "동쪽끝",
+       "stops": 4,
+       "wait": 4.0,
+       "hw": 8,
+       "min": 10.6,
+       "s": 636,
+       "dir_to": "동쪽끝"
+      },
+      {
+       "leg": "walk",
+       "to": "dest",
+       "m": 65,
+       "min": 1.2,
+       "s": 72
+      }
+     ],
+     "rides": 1,
+     "transfers": 0,
+     "totalMin": 17.0,
+     "totalSec": 1020,
+     "score": 18.2,
+     "scoreSec": 1092.0,
+     "walkM": 130,
+     "walkMin": 2.4,
+     "arrive": "08:57",
+     "depart_date": "2026-12-09",
+     "depart": "08:40",
+     "arrive_date": "2026-12-09"
+    }
+   ]
+  },
+  {
+   "name": "arrive_after_midnight",
+   "note": "토 00:20까지 → 00:00 출발(금 운행일 24:00, 막차 24:30 전)",
+   "origin": {
+    "lat": 37.5704497,
+    "lon": 126.977
+   },
+   "dest": {
+    "lat": 37.5704497,
+    "lon": 126.9996927
+   },
+   "date": "2026-12-12",
+   "arrive_by": "00:20",
+   "pace": 0.9,
+   "expect": [
+    {
+     "legs": [
+      {
+       "leg": "walk",
+       "to": "S101001",
+       "m": 65,
+       "min": 1.2,
+       "s": 72
+      },
+      {
+       "leg": "ride",
+       "route": "B100100001",
+       "name": "100",
+       "type": "bus",
+       "board": "S101001",
+       "alight": "S101005",
+       "board_n": "가정류장",
+       "alight_n": "동쪽끝",
+       "stops": 4,
+       "wait": 4.0,
+       "hw": 8,
+       "min": 10.6,
+       "s": 636,
+       "dir_to": "동쪽끝"
+      },
+      {
+       "leg": "walk",
+       "to": "dest",
+       "m": 65,
+       "min": 1.2,
+       "s": 72
+      }
+     ],
+     "rides": 1,
+     "transfers": 0,
+     "totalMin": 17.0,
+     "totalSec": 1020,
+     "score": 18.2,
+     "scoreSec": 1092.0,
+     "walkM": 130,
+     "walkMin": 2.4,
+     "arrive": "00:17",
+     "depart_date": "2026-12-12",
+     "depart": "00:00",
+     "arrive_date": "2026-12-12"
+    }
+   ]
+  },
+  {
+   "name": "arrive_cross_midnight_holiday",
+   "note": "12-26 00:30까지 → 성탄절 23:50 출발(앞날, su 배차) 9호선→3호선",
+   "origin": {
+    "lat": 37.5758456,
+    "lon": 126.9543073
+   },
+   "dest": {
+    "lat": 37.5974293,
+    "lon": 126.9890271
+   },
+   "date": "2026-12-26",
+   "arrive_by": "00:30",
+   "pace": 0.9,
+   "expect": [
+    {
+     "legs": [
+      {
+       "leg": "walk",
+       "to": "M0901",
+       "m": 65,
+       "min": 1.2,
+       "s": 72
+      },
+      {
+       "leg": "ride",
+       "route": "L9호선",
+       "name": "9호선",
+       "type": "subway",
+       "board": "M0901",
+       "alight": "M0902",
+       "board_n": "서쪽역",
+       "alight_n": "가운데역",
+       "stops": 1,
+       "wait": 4.5,
+       "hw": 9,
+       "min": 5.4,
+       "s": 325,
+       "dir_to": "동쪽역"
+      },
+      {
+       "leg": "walk",
+       "to": "M0302",
+       "m": 216,
+       "min": 4.0,
+       "s": 240,
+       "xfer": true
+      },
+      {
+       "leg": "ride",
+       "route": "L3호선",
+       "name": "3호선",
+       "type": "subway",
+       "board": "M0302",
+       "alight": "M0303",
+       "board_n": "가운데역",
+       "alight_n": "북역",
+       "stops": 1,
+       "wait": 4.5,
+       "hw": 9,
+       "min": 4.3,
+       "s": 260,
+       "dir_to": "북역"
+      },
+      {
+       "leg": "walk",
+       "to": "dest",
+       "m": 65,
+       "min": 1.2,
+       "s": 72
+      }
+     ],
+     "rides": 2,
+     "transfers": 1,
+     "totalMin": 25.2,
+     "totalSec": 1509,
+     "score": 36.4,
+     "scoreSec": 2181.0,
+     "walkM": 346,
+     "walkMin": 6.4,
+     "arrive": "00:15",
+     "depart_date": "2026-12-25",
+     "depart": "23:50",
+     "arrive_date": "2026-12-26"
+    }
+   ]
+  },
+  {
+   "name": "arrive_holiday",
+   "note": "성탄절 15:00까지 → 경기 300번 30분 배차",
+   "origin": {
+    "lat": 37.5704497,
+    "lon": 126.977
+   },
+   "dest": {
+    "lat": 37.571349,
+    "lon": 127.0184141
+   },
+   "date": "2026-12-25",
+   "arrive_by": "15:00",
+   "pace": 0.9,
+   "expect": [
+    {
+     "legs": [
+      {
+       "leg": "walk",
+       "to": "S101001",
+       "m": 65,
+       "min": 1.2,
+       "s": 72
+      },
+      {
+       "leg": "ride",
+       "route": "B100100001",
+       "name": "100",
+       "type": "bus",
+       "board": "S101001",
+       "alight": "S101005",
+       "board_n": "가정류장",
+       "alight_n": "동쪽끝",
+       "stops": 4,
+       "wait": 5.0,
+       "hw": 10,
+       "min": 10.6,
+       "s": 636,
+       "dir_to": "동쪽끝"
+      },
+      {
+       "leg": "walk",
+       "to": "TGGB201000001",
+       "m": 234,
+       "min": 4.3,
+       "s": 260,
+       "xfer": true
+      },
+      {
+       "leg": "ride",
+       "route": "TGGB201000300",
+       "name": "300",
+       "type": "bus",
+       "board": "TGGB201000001",
+       "alight": "TGGB201000004",
+       "board_n": "경기시작",
+       "alight_n": "경기끝",
+       "stops": 3,
+       "wait": 15.0,
+       "hw": 30,
+       "min": 8.0,
+       "s": 477,
+       "dir_to": "경기끝"
+      },
+      {
+       "leg": "walk",
+       "to": "dest",
+       "m": 65,
+       "min": 1.2,
+       "s": 72
+      }
+     ],
+     "rides": 2,
+     "transfers": 1,
+     "totalMin": 45.3,
+     "totalSec": 2717,
+     "score": 56.7,
+     "scoreSec": 3399.0,
+     "walkM": 364,
+     "walkMin": 6.7,
+     "arrive": "14:55",
+     "depart_date": "2026-12-25",
+     "depart": "14:10",
+     "arrive_date": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "name": "arrive_walk_only",
+   "note": "가까움 → 걷기만, 11:55 출발",
+   "origin": {
+    "lat": 37.5707195,
+    "lon": 126.977
+   },
+   "dest": {
+    "lat": 37.5691007,
+    "lon": 126.977
+   },
+   "date": "2026-12-09",
+   "arrive_by": "12:00",
+   "pace": 0.9,
+   "expect": [
+    {
+     "legs": [
+      {
+       "leg": "walk",
+       "to": "dest",
+       "m": 234,
+       "min": 4.3,
+       "s": 260
+      }
+     ],
+     "rides": 0,
+     "transfers": 0,
+     "totalMin": 4.3,
+     "totalSec": 260,
+     "score": 6.5,
+     "scoreSec": 390.0,
+     "walkM": 234,
+     "walkMin": 4.3,
+     "arrive": "11:59",
+     "depart_date": "2026-12-09",
+     "depart": "11:55",
+     "arrive_date": "2026-12-09"
+    }
+   ]
+  },
+  {
+   "name": "arrive_none",
+   "note": "정류장 없음 → 빈 목록",
+   "origin": {
+    "lat": 37.7498641,
+    "lon": 126.977
+   },
+   "dest": {
+    "lat": 37.57,
+    "lon": 126.977
+   },
+   "date": "2026-12-09",
+   "arrive_by": "12:00",
+   "pace": 0.9,
+   "expect": []
+  },
+  {
+   "name": "arrive_first_bus",
+   "note": "05:00까지 → 첫차(04:30) 뒤 04:40 출발",
+   "origin": {
+    "lat": 37.5704497,
+    "lon": 126.977
+   },
+   "dest": {
+    "lat": 37.5704497,
+    "lon": 126.9996927
+   },
+   "date": "2026-12-09",
+   "arrive_by": "05:00",
+   "pace": 0.9,
+   "expect": [
+    {
+     "legs": [
+      {
+       "leg": "walk",
+       "to": "S101001",
+       "m": 65,
+       "min": 1.2,
+       "s": 72
+      },
+      {
+       "leg": "ride",
+       "route": "B100100001",
+       "name": "100",
+       "type": "bus",
+       "board": "S101001",
+       "alight": "S101005",
+       "board_n": "가정류장",
+       "alight_n": "동쪽끝",
+       "stops": 4,
+       "wait": 4.0,
+       "hw": 8,
+       "min": 10.6,
+       "s": 636,
+       "dir_to": "동쪽끝"
+      },
+      {
+       "leg": "walk",
+       "to": "dest",
+       "m": 65,
+       "min": 1.2,
+       "s": 72
+      }
+     ],
+     "rides": 1,
+     "transfers": 0,
+     "totalMin": 17.0,
+     "totalSec": 1020,
+     "score": 18.2,
+     "scoreSec": 1092.0,
+     "walkM": 130,
+     "walkMin": 2.4,
+     "arrive": "04:57",
+     "depart_date": "2026-12-09",
+     "depart": "04:40",
+     "arrive_date": "2026-12-09"
+    }
+   ]
+  }
  ]
 }
