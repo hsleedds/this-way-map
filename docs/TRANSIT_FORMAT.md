@@ -1,0 +1,63 @@
+# 대중교통 조각 v1 — 자세한 형식 (기준: docs/TRANSIT_CONTRACT.md)
+
+이 문서는 약속(TRANSIT_CONTRACT.md)을 그대로 따르고 자세한 규칙만 더한다. 기준 코드: `tools/build_transit.py`(만들기) · `tools/transit_ref.py`(경로 계산) · 시험 벡터 `tests/transit_vectors.json`.
+
+## 1. 파일과 주소
+| 파일 | 내용 | 크기 목표(서울+경기) |
+|---|---|---|
+| `transit/routes.json` | 노선 전부(방향별 정류장 id 순서·구간 초·배차·첫차/막차) | 원본 ≤ 4 MB, gzip ≤ 1 MB |
+| `transit/13/{x}/{y}.json` | z13 정류장 조각(정류장·지나는 노선·환승) | 합계 ≤ 6 MB, 조각 하나 ≤ 150 KB |
+| `transit/meta.json` | 만든 날·출처·개수·크기·받기 기록 | 작음 |
+
+- 주소: `https://hsleedds.github.io/this-way-map/transit/...` (걷는 길 조각과 같은 gh-pages). 404 = 자료 없음.
+- 모든 화면에 「출처: 공공데이터포털·서울 열린데이터광장(공공누리 1유형)」 표시(routes.json `attr`).
+- 달마다 걷는 길 조각과 함께 다시 만듦. 앱은 `made`가 바뀌면 받은 조각을 버리고 다시 받음.
+
+## 2. id 규칙 (문자열)
+| 머리 | 뜻 | 출처 값 |
+|---|---|---|
+| `S` + 정류소ID | 서울 버스 정류장 | ws.bus.go.kr `station`(노드 ID). 정류장 번호(`arsId`)는 `no` |
+| `T` + nodeid | TAGO 버스 정류장(경기 등) | TAGO `nodeid`, `no` = `nodeno` |
+| `M` + 역코드 | 지하철역(호선별로 다름) | 서울 `STATION_CD` |
+| `B` + busRouteId | 서울 버스 노선 | |
+| `T` + routeid | TAGO 버스 노선 | |
+| `L` + 호선 | 지하철 호선(예 `L2호선`) | |
+
+실시간 도착(1단계)을 붙일 때 `S`/`T` 뒤 값과 `no`를 그대로 API에 씀.
+
+## 3. routes.json
+약속 그대로: `{"v":1,"made","attr","routes":[{id,name,type,color,dirs:[{to,stops,run}],hw:{wk,sa,su},first,last}]}`
+- `dirs`: 버스는 회차지 기준 [가는 길, 오는 길](회차지는 양쪽에 들어감, 회차지 없으면 한 방향). TAGO는 `updowncd` 0·1. 지하철은 호선마다 [본선 정방향, 역방향] + 지선마다 [정, 역]. 순환선(2호선)은 처음 역으로 닫힘.
+- `run[i]`(초) 어림값 v1: 버스 `max(30, rnd(직선×1.3/4.5 + 15))`, 지하철 `max(60, rnd(직선/10 + 25))`.
+- `hw`(분) `[출퇴근, 그 밖]`: 서울 버스는 `term` 하나 → 둘 다 같음, 토 = rnd(×1.2)·일 = rnd(×1.3) 어림. TAGO는 평일·토·일 값(없으면 같은 어림). 지하철 v1 = 표(2호선 [3,6]/[5,7]/[6,8], 그 밖 [4,7]/[6,8]/[7,9]) — 시간표 자료를 붙이면 바꿈. `null`이나 0 = 그날 안 다님.
+- `first`/`last` "HH:MM"(첫 정류장 출발 기준). 막차가 첫차보다 작으면 다음날(+24시간).
+
+## 4. 정류장 조각 `transit/13/{x}/{y}.json`
+약속 그대로: `{"v":1,"z":13,"x","y","stops":[{id,n,ne?,a,o,k,r,no?}],"xfer":[[from,to,초]]}`
+- 정류장은 좌표가 든 조각에만. `r` = 지나는 노선 id(정렬). `ne`·`no`는 있을 때만.
+- `xfer`는 from 정류장의 조각에 둠(양방향 따로 적음):
+  - 걷기: 직선×1.3을 rnd한 m ≤ 300 → 초 = rnd(m/0.9). 정류장마다 가까운 8곳까지.
+  - 지하철 같은 역: 둘 다 subway, 역 이름(괄호·끝 「역」 뺀 것) 같고 직선 600 m 안 → 240초.
+- 출구(엘리베이터 출구 먼저)는 v1에 없음. 붙일 때 정류장에 `ex:[[번호, a, o, 엘리베이터 0/1]]` 추가 예정(앱은 없으면 무시).
+
+## 5. 경로 계산 (transit_ref.py 맨 위 규칙이 정답)
+- 조각: 출발·도착 z13 사각형 + 사방 1조각. 그 안 정류장만 타기·내리기·환승·걷기 가능.
+- 배차 기반 RAPTOR, 탄 횟수 1~3(환승 최대 2). 기다림 = 배차×30초, 출퇴근 07–09·17–19.
+- 운행: i번째 정류장에서 first+off_i ≤ t ≤ last+off_i.
+- 걷기: 직선×1.3, 0.9 m/s(WalkPace로 바꿀 수 있음; xfer 초도 같은 비율로), 출발·도착 각 600 m, 걷기만은 1200 m까지 후보.
+- 점수(초) = 걸린 시간 + 걷는 초×0.5 + 환승×480. 탄 횟수별 가장 좋은 것 → 적게 탄 것보다 **빨라야** 남김 → 점수 순 최대 3개.
+- 결과 `options[]`: `legs`, `rides`, `transfers`, `totalMin`/`totalSec`, `score`/`scoreSec`, `walkM`, `walkMin`, `arrive`.
+  - walk: `{"leg":"walk","to":정류장 id|"dest","m","min","s"}`(환승 걷기는 `"xfer":true`)
+  - ride: `{"leg":"ride","route","name","type","board","alight","board_n","alight_n","stops","wait"(분),"hw","min","s","dir_to"}`
+- 분 = rnd(초/6)/10. 세 앱은 `tests/transit_vectors.json`의 초 값(`s`, `totalSec`, `scoreSec`)까지 같아야 함.
+
+## 6. 출처 (키는 GitHub 비밀값으로만)
+| 자료 | 주소·동작 | 키 |
+|---|---|---|
+| 서울 버스 노선·경유 정류소 | 공공데이터포털 「서울특별시_노선정보조회 서비스」 `ws.bus.go.kr/api/rest/busRouteInfo/getBusRouteList?strSrch=0…9`, `getStaionByRoute?busRouteId=` (`resultType=json`) | DATA_GO_KR_KEY |
+| 경기 등 버스 | 공공데이터포털 「국토교통부_(TAGO)_버스노선정보」 `apis.data.go.kr/1613000/BusRouteInfoInqireService/getCtyCodeList · getRouteNoList · getRouteInfoIem · getRouteAcctoThrghSttnList` (`_type=json`, 도시코드 31xxx) | DATA_GO_KR_KEY |
+| 지하철역 좌표 | 서울 열린데이터광장 「서울시 역사마스터 정보」 `subwayStationMaster` | SEOUL_OPENAPI_KEY |
+| 지하철 외부코드·영문 이름 | 서울 열린데이터광장 「서울시 지하철역 정보 검색(역명)」 `SearchInfoBySubwayNameService` | SEOUL_OPENAPI_KEY |
+
+- 키가 없으면 그 출처를 건너뜀. 노선이 하나도 없으면 transit 폴더를 안 씀(걷는 길 조각은 그대로).
+- 호출 수(대략): 서울 버스 10 + 노선 수(약 600) · TAGO 경기 1 + 도시 31 + 노선×2(수천) · 서울 열린데이터 2. `--max-calls 9000`, 응답은 Actions 캐시(같은 달 재실행 때 이어서).

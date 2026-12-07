@@ -30,7 +30,9 @@ jobs:
         run: pip install osmium
 
       - name: Test (fixture)
-        run: python3 tests/test_pipeline.py
+        run: |
+          python3 tests/test_pipeline.py
+          python3 tests/test_transit.py
 
       - name: Download South Korea extract (Geofabrik)
         run: |
@@ -46,6 +48,24 @@ jobs:
           /usr/bin/time -v python3 tools/build_tiles.py /tmp/osm/kr.osm.pbf --out site --source "$SRC" 2> /tmp/time.txt
           grep -E "Maximum resident|Elapsed" /tmp/time.txt || true
 
+      # 대중교통 조각 (docs/TRANSIT_FORMAT.md). 키가 없거나 실패해도 걷는 길 조각은 그대로 올라감.
+      - name: Cache transit API responses (같은 달 다시 실행할 때 호출 아끼기)
+        uses: actions/cache@v4
+        with:
+          path: /tmp/transit_raw
+          key: transit-raw-${{ github.run_id }}
+          restore-keys: transit-raw-
+
+      - name: Build transit tiles
+        continue-on-error: true
+        env:
+          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+          SEOUL_OPENAPI_KEY: ${{ secrets.SEOUL_OPENAPI_KEY }}
+        run: |
+          # 지난달 응답은 버림(달마다 새로 받기)
+          find /tmp/transit_raw -name '*.json' -mtime +20 -delete 2>/dev/null || true
+          python3 tools/build_transit.py --out site --cache /tmp/transit_raw --max-calls 9000
+
       - name: Prepare site
         run: |
           touch site/.nojekyll   # Jekyll 처리 끄기 (파일이 많아서)
@@ -54,6 +74,8 @@ jobs:
           <p>이쪽이에요 / This Way 걷는 길 지도 조각. 형식: <code>tiles/14/{x}/{y}.json</code>, 정보: <a href="tiles/meta.json">meta.json</a>.</p>
           <p>Map data © OpenStreetMap contributors, available under the
           <a href="https://www.openstreetmap.org/copyright">Open Database License (ODbL)</a>.</p>
+          <p>대중교통 조각 <code>transit/routes.json</code>, <code>transit/13/{x}/{y}.json</code>:
+          출처: 공공데이터포털·서울 열린데이터광장(공공누리 1유형).</p>
           HTML
 
       - name: Publish to gh-pages (orphan, force push)
@@ -84,6 +106,11 @@ jobs:
             echo ""
             echo '```json'
             cat site/tiles/meta.json
+            echo ""
+            echo '```'
+            echo "## 대중교통 조각"
+            echo '```json'
+            cat site/transit/meta.json 2>/dev/null || echo '(없음 — 키 확인)'
             echo ""
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"

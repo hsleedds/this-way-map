@@ -4,6 +4,8 @@
 
 ## 현재 상태
 - 도구 완성: `tools/build_tiles.py`(OSM pbf → z14 JSON 조각), `tools/route_ref.py`(기준 경로 계산기), `tests/`(시험 14개 + 공용 경로 시험 vectors.json 6문제 — 갤럭시·아이폰·웹 구현이 모두 일치).
+- **대중교통 조각 v1(12-07, 아직 실제 실행 전)**: `tools/build_transit.py`(공공데이터 → `transit/routes.json` + `transit/13/{x}/{y}.json`), `tools/transit_ref.py`(배차 기반 RAPTOR 기준 계산기), `tests/test_transit.py`(시험 19개, 가짜 API 응답 `tests/transit_fixture/raw.json`) + 공용 벡터 `tests/transit_vectors.json`(11문제, 네트워크 `tests/transit_fixture/transit/`). 형식 약속 `docs/TRANSIT_CONTRACT.md`(관리자 창) · 자세히 `docs/TRANSIT_FORMAT.md`. 출처 표시 「출처: 공공데이터포털·서울 열린데이터광장(공공누리 1유형)」 필수.
+- 대중교통 키(HS가 신청 → 저장소 Settings → Secrets → Actions): `DATA_GO_KR_KEY`(공공데이터포털: 서울특별시_노선정보조회 서비스 + 국토교통부_(TAGO)_버스노선정보 활용신청), `SEOUL_OPENAPI_KEY`(서울 열린데이터광장 일반 인증키). 키 없으면 그 출처만 건너뛰고 걷는 길 조각은 그대로 올라감(continue-on-error).
 - 2026-12-07 첫 실행 성공(5분, 메모리 4.7GB): 길 1,853,344개 중 1,764,616개, **조각 27,485개, 817MB**(압축 전) → gh-pages 올림. Pages 켜기는 HS가 설정에서(이 작업 환경은 Pages API 막힘).
 
 ## 확정 결정과 이유
@@ -15,16 +17,17 @@
 ## 실행
 - 매달 3일 18:17 UTC 자동, 또는 Actions → build-tiles → Run workflow. 순서: 시험 → Geofabrik 한국 pbf 받기·md5 → 조각 → gh-pages 강제 push.
 - Pages: Settings → Pages → gh-pages / root (첫 실행 뒤 한 번).
-- 로컬 시험: `python3 tests/test_pipeline.py`
+- 로컬 시험: `python3 tests/test_pipeline.py` · `python3 tests/test_transit.py`(통과하면 transit_vectors.json·fixture 다시 씀)
 
 ## 다음 할 일
 1. v2 실제 실행(12-07): 조각 27,485개 **173MB**(v1 817MB의 21%), 7분, 메모리 5.7GB. 세 앱 v1·v2 모두 읽음.
 2. POI(눈에 띄는 건물, `p` 배열), 쉼터·벤치·화장실 추가(이쪽이에요 SPEC ★★★★★++).
-3. 대중교통 조각(공공데이터·GTFS) 파이프라인.
+3. 대중교통: 키 넣고 첫 실행 → meta.json 크기·호출 수·오류 확인, 지하철 노선 순서(외부코드 어림) 눈으로 확인, 지하철 실제 시간표로 배차 바꾸기, 출구(엘리베이터) `ex` 붙이기, 부산 등 지역 넓히기.
 
 ## 주의
 - Pages 사이트 권장 한도 약 1GB. 넘으면 나라별 저장소 또는 Cloudflare R2.
-- 조각 규칙을 바꾸면 세 앱(this-way android/ios/web)과 vectors.json을 함께 바꿀 것.
+- 조각 규칙을 바꾸면 세 앱(this-way android/ios/web)과 vectors.json을 함께 바꿀 것. 대중교통 형식은 관리자 창 약속(TRANSIT_CONTRACT.md)이 먼저.
+- 대중교통 API 개발계정 하루 한도 주의(서울 버스 약 1,000건 → 노선 약 600개 겨우). 키 값은 비밀값으로만, 로그·캐시 파일 이름에 넣지 않음.
 
 ## 연동
 - 이쪽이에요(hsleedds/this-way), 여행 앱(메모 허브 받은편지/travel.md 12-06 22:18 글).

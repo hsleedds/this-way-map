@@ -1,0 +1,604 @@
+#!/usr/bin/env python3
+"""이쪽이에요 / This Way — 대중교통 조각 만들기 (표준 라이브러리만).
+
+형식·규칙: docs/TRANSIT_CONTRACT.md(약속) · docs/TRANSIT_FORMAT.md(자세히).
+출력:  <out>/transit/routes.json, <out>/transit/13/{x}/{y}.json, <out>/transit/meta.json
+
+출처(키는 환경 변수로만, 없으면 그 출처는 건너뜀):
+  DATA_GO_KR_KEY    공공데이터포털
+    - 서울특별시_노선정보조회 서비스   http://ws.bus.go.kr/api/rest/busRouteInfo/
+        getBusRouteList?strSrch=<숫자>   노선 목록(배차 term, 첫차·막차)
+        getStaionByRoute?busRouteId=     노선별 경유 정류소(좌표·순번·회차지 transYn)
+    - 국토교통부_(TAGO)_버스노선정보   https://apis.data.go.kr/1613000/BusRouteInfoInqireService/
+        getCtyCodeList · getRouteNoList · getRouteInfoIem(배차 평일·토·일) · getRouteAcctoThrghSttnList
+      (경기 = 도시코드 31xxx. 정류소 좌표는 경유 정류소 목록에 있어 TAGO 버스정류소정보는 v1에 안 씀)
+  SEOUL_OPENAPI_KEY 서울 열린데이터광장  http://openapi.seoul.go.kr:8088/<KEY>/json/<서비스>/<시작>/<끝>/
+        subwayStationMaster            서울시 역사마스터 정보(역 좌표)
+        SearchInfoBySubwayNameService  서울시 지하철역 정보 검색(역명)(외부코드 FR_CODE·영문 이름)
+
+파싱 함수(parse_*)는 모두 순수 함수 — tests/test_transit.py가 tests/transit_fixture/raw.json으로 시험.
+
+사용:
+  python3 tools/build_transit.py --out site                       # 실제(Actions, 키 필요)
+  python3 tools/build_transit.py --out /tmp/t --offline tests/transit_fixture/raw.json
+"""
+import argparse
+import datetime
+import hashlib
+import json
+import math
+import os
+import sys
+import time
+import urllib.parse
+import urllib.request
+
+Z = 13
+R = 6371008.8
+WALK_FACTOR = 1.3
+PACE = 0.9                 # m/s, 조각 안 xfer 초의 기준 걸음
+XFER_MAX_M = 300           # 걷는 거리(직선×1.3) 한도
+XFER_MAX_PER_STOP = 8
+STATION_XFER_S = 240       # 지하철 같은 역 다른 호선
+STATION_SAME_MAX_M = 600   # 같은 이름 역을 같은 역으로 볼 직선 거리
+ATTR = "출처: 공공데이터포털·서울 열린데이터광장(공공누리 1유형)"
+
+SEOUL_BUS = "http://ws.bus.go.kr/api/rest/busRouteInfo"
+TAGO = "https://apis.data.go.kr/1613000/BusRouteInfoInqireService"
+SEOUL_OPEN = "http://openapi.seoul.go.kr:8088"
+
+# 서울 버스 routeType → (이름, 색)
+SEOUL_RTYPE = {1: ("공항", "#00A0E9"), 2: ("마을", "#5BB025"), 3: ("간선", "#3D5BAB"),
+               4: ("지선", "#5BB025"), 5: ("순환", "#F2B70A"), 6: ("광역", "#E60012"),
+               7: ("인천", "#3D5BAB"), 8: ("경기", "#3D5BAB"), 0: ("공용", "#888888")}
+SUBWAY_COLOR = {"1호선": "#0052A4", "2호선": "#00A84D", "3호선": "#EF7C1C", "4호선": "#00A5DE",
+                "5호선": "#996CAC", "6호선": "#CD7C2F", "7호선": "#747F00", "8호선": "#E6186C",
+                "9호선": "#BDB092", "신분당선": "#D4003B", "경의중앙선": "#77C4A3",
+                "수인분당선": "#F5A200", "공항철도": "#0090D2", "경춘선": "#0C8E72"}
+SUBWAY_CIRCULAR = {"2호선"}
+# 지하철 배차(분) v1 어림값: [출퇴근, 그 밖]. 시간표 자료를 붙이면 바꿈.
+SUBWAY_HW_DEFAULT = {"wk": [4, 7], "sa": [6, 8], "su": [7, 9]}
+SUBWAY_HW = {"2호선": {"wk": [3, 6], "sa": [5, 7], "su": [6, 8]}}
+SUBWAY_FIRST, SUBWAY_LAST = "05:30", "24:00"
+
+
+def rnd(x):
+    """반올림(0.5는 올림) — 세 앱과 같은 규칙."""
+    return int(math.floor(x + 0.5))
+
+
+def haversine(lat1, lon1, lat2, lon2):
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    h = math.sin((p2 - p1) / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(math.radians(lon2 - lon1) / 2) ** 2
+    return 2 * R * math.asin(min(1.0, math.sqrt(h)))
+
+
+def tile_of(lat, lon, z=Z):
+    n = 1 << z
+    x = (lon + 180.0) / 360.0 * n
+    y = (1 - math.asinh(math.tan(math.radians(lat))) / math.pi) / 2 * n
+    return int(math.floor(x)), int(math.floor(y))
+
+
+def hhmm(s):
+    """'20150101043000' · '0430' · 430 · '04:30' → '04:30' (모르면 None)."""
+    if s is None:
+        return None
+    s = str(s).strip().replace(":", "")
+    if len(s) >= 12 and s.isdigit():
+        s = s[8:12]
+    if not s.isdigit() or not 3 <= len(s) <= 4:
+        return None
+    s = s.zfill(4)
+    h, m = int(s[:2]), int(s[2:])
+    if h > 29 or m > 59:
+        return None
+    return "%02d:%02d" % (h, m)
+
+
+def as_list(x):
+    if x is None or x == "":
+        return []
+    return x if isinstance(x, list) else [x]
+
+
+def to_int(x, default=0):
+    try:
+        return int(float(str(x).strip()))
+    except (TypeError, ValueError):
+        return default
+
+
+# ------------------------------------------------------------------ 받기
+
+class Fetcher:
+    """요청 → JSON. offline(dict: 키 → 응답)이 있으면 그것만 씀. 키 값은 기록·캐시 이름에 넣지 않음."""
+
+    def __init__(self, offline=None, cache_dir=None, max_calls=20000):
+        self.offline = offline
+        self.cache_dir = cache_dir
+        self.max_calls = max_calls
+        self.calls = 0
+        self.errors = []
+
+    @staticmethod
+    def key(src, op, params):
+        return "%s:%s?%s" % (src, op, "&".join("%s=%s" % (k, params[k]) for k in sorted(params)))
+
+    def get(self, src, op, params):
+        k = self.key(src, op, params)
+        if self.offline is not None:
+            return self.offline.get(k)
+        path = None
+        if self.cache_dir:
+            path = os.path.join(self.cache_dir, hashlib.sha1(k.encode()).hexdigest() + ".json")
+            if os.path.exists(path):
+                with open(path, encoding="utf-8") as f:
+                    return json.load(f)
+        if self.calls >= self.max_calls:
+            self.errors.append("호출 한도 " + k)
+            return None
+        url = self._url(src, op, params)
+        if url is None:
+            return None
+        data = None
+        for attempt in range(3):
+            self.calls += 1
+            try:
+                with urllib.request.urlopen(url, timeout=30) as r:
+                    data = json.loads(r.read().decode("utf-8"))
+                break
+            except Exception as e:  # noqa: BLE001 — 키가 든 URL은 남기지 않음
+                if attempt == 2:
+                    self.errors.append("%s %s" % (k, type(e).__name__))
+                time.sleep(1 + attempt)
+        time.sleep(0.05)
+        if data is not None and path:
+            os.makedirs(self.cache_dir, exist_ok=True)
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(data, f, ensure_ascii=False)
+        return data
+
+    @staticmethod
+    def _url(src, op, params):
+        if src == "seoulbus":
+            key = os.environ.get("DATA_GO_KR_KEY")
+            if not key:
+                return None
+            q = dict(params, serviceKey=key, resultType="json")
+            return "%s/%s?%s" % (SEOUL_BUS, op, urllib.parse.urlencode(q))
+        if src == "tago":
+            key = os.environ.get("DATA_GO_KR_KEY")
+            if not key:
+                return None
+            q = dict(params, serviceKey=key, _type="json")
+            return "%s/%s?%s" % (TAGO, op, urllib.parse.urlencode(q))
+        if src == "seoulopen":
+            key = os.environ.get("SEOUL_OPENAPI_KEY")
+            if not key:
+                return None
+            return "%s/%s/json/%s/%s/%s/" % (SEOUL_OPEN, urllib.parse.quote(key), op, params["start"], params["end"])
+        return None
+
+
+# ------------------------------------------------------------------ 파싱 (순수)
+
+def seoulbus_items(resp):
+    if not resp:
+        return []
+    if str((resp.get("msgHeader") or {}).get("headerCd", "0")) not in ("0", "4"):
+        return []
+    return as_list((resp.get("msgBody") or {}).get("itemList"))
+
+
+def parse_seoul_route_list(resp):
+    out = []
+    for it in seoulbus_items(resp):
+        rt = to_int(it.get("routeType"), 0)
+        if rt == 9:  # 폐지
+            continue
+        out.append({"id": str(it["busRouteId"]), "name": str(it.get("busRouteNm", "")).strip(),
+                    "rtype": rt, "term": to_int(it.get("term"), 0),
+                    "first": hhmm(it.get("firstBusTm")), "last": hhmm(it.get("lastBusTm"))})
+    return out
+
+
+def parse_seoul_route_stations(resp):
+    """경유 정류소 → [{node, ars, name, lat, lon, turn}] 순번 순. arsId '0'(미정차 가상 정류소)·좌표 없음은 뺌."""
+    rows = []
+    for it in seoulbus_items(resp):
+        ars = str(it.get("arsId", "")).strip()
+        lat, lon = float(it.get("gpsY") or 0), float(it.get("gpsX") or 0)
+        rows.append((to_int(it.get("seq")), {
+            "node": str(it.get("station")), "ars": ars, "name": str(it.get("stationNm", "")).strip(),
+            "lat": lat, "lon": lon, "turn": str(it.get("transYn", "N")).upper() == "Y",
+            "skip": ars in ("", "0") or lat == 0 or lon == 0}))
+    rows.sort(key=lambda r: r[0])
+    return [r[1] for r in rows]
+
+
+def split_at_turn(stations):
+    """회차지(turn) 기준으로 [가는 길, 오는 길]. 회차지는 두 쪽에 다 들어감. 없으면 한 방향."""
+    for i, s in enumerate(stations):
+        if s["turn"] and 0 < i < len(stations) - 1:
+            return [stations[:i + 1], stations[i:]]
+    return [stations]
+
+
+def tago_items(resp):
+    if not resp:
+        return []
+    r = resp.get("response") or {}
+    if str((r.get("header") or {}).get("resultCode", "00")) not in ("00", "0"):
+        return []
+    items = (r.get("body") or {}).get("items")
+    if not isinstance(items, dict):
+        return []
+    return as_list(items.get("item"))
+
+
+def tago_total(resp):
+    try:
+        return int(resp["response"]["body"]["totalCount"])
+    except (KeyError, TypeError, ValueError):
+        return 0
+
+
+def parse_tago_cities(resp, prefixes=("31",)):
+    return [str(it["citycode"]) for it in tago_items(resp) if str(it.get("citycode", "")).startswith(prefixes)]
+
+
+def parse_tago_route_list(resp):
+    return [{"id": str(it["routeid"]), "name": str(it.get("routeno", "")).strip(), "kind": str(it.get("routetp", "")),
+             "first": hhmm(it.get("startvehicletime")), "last": hhmm(it.get("endvehicletime"))}
+            for it in tago_items(resp)]
+
+
+def parse_tago_route_info(resp):
+    items = tago_items(resp)
+    if not items:
+        return {}
+    it = items[0]
+    return {"wk": to_int(it.get("intervaltime"), 0), "sa": to_int(it.get("intervalsattime"), 0),
+            "su": to_int(it.get("intervalsuntime"), 0),
+            "first": hhmm(it.get("startvehicletime")), "last": hhmm(it.get("endvehicletime"))}
+
+
+def parse_tago_route_stops(resp):
+    """→ {방향(updowncd): [정류소…]} nodeord 순."""
+    rows = []
+    for it in tago_items(resp):
+        rows.append((to_int(it.get("updowncd")), to_int(it.get("nodeord")), {
+            "node": str(it.get("nodeid")), "ars": str(it.get("nodeno", "") or ""), "name": str(it.get("nodenm", "")).strip(),
+            "lat": float(it.get("gpslati") or 0), "lon": float(it.get("gpslong") or 0), "turn": False,
+            "skip": not it.get("gpslati") or not it.get("gpslong")}))
+    rows.sort(key=lambda r: (r[0], r[1]))
+    out = {}
+    for d, _, s in rows:
+        out.setdefault(d, []).append(s)
+    return out
+
+
+def seoulopen_rows(resp, op):
+    body = (resp or {}).get(op) or {}
+    code = str(((body.get("RESULT") or {}).get("CODE")) or "INFO-000")
+    if code != "INFO-000":
+        return []
+    return as_list(body.get("row"))
+
+
+def norm_line(s):
+    s = str(s or "").strip()
+    if s[:2].isdigit() and s[0] == "0":
+        s = s[1:]
+    return s
+
+
+def norm_station(s):
+    s = str(s or "").strip()
+    if "(" in s:
+        s = s[:s.index("(")]
+    if s.endswith("역") and len(s) > 1:
+        s = s[:-1]
+    return s.strip()
+
+
+def parse_subway(master_rows, info_rows):
+    """역사마스터(좌표) + 역명 검색(FR_CODE·영문) → [{cd, line, name, en, fr, lat, lon}]. 좌표 없는 역은 뺌."""
+    pos = {}
+    for r in master_rows:
+        try:
+            pos[(norm_line(r.get("ROUTE")), norm_station(r.get("BLDN_NM")))] = (float(r["LAT"]), float(r["LOT"]))
+        except (KeyError, TypeError, ValueError):
+            continue
+    out = []
+    for r in info_rows:
+        line, name = norm_line(r.get("LINE_NUM")), norm_station(r.get("STATION_NM"))
+        p = pos.get((line, name))
+        if not p:
+            continue
+        out.append({"cd": str(r.get("STATION_CD")), "line": line, "name": name,
+                    "en": str(r.get("STATION_NM_ENG") or "").strip(), "fr": str(r.get("FR_CODE") or "").strip(),
+                    "lat": p[0], "lon": p[1]})
+    return out
+
+
+def _fr_split(fr):
+    """'211-1' → ('-211', 1) · 'P549' → ('P', 549) · '233' → ('', 233)."""
+    if "-" in fr:
+        a, b = fr.split("-", 1)
+        return "-" + a, to_int(b)
+    pre = ""
+    while fr and not fr[0].isdigit():
+        pre, fr = pre + fr[0], fr[1:]
+    return pre, to_int(fr)
+
+
+def subway_paths(stations, circular=False):
+    """한 호선 역 → 순서 목록들(본선 + 지선). 외부코드(FR_CODE) 차례로 어림. 본선 = 가장 큰 무리.
+    지선('211-k' 또는 글자 머리 'P549')은 본선의 갈라지는 역(211, 또는 번호가 바로 아래인 역)에서 시작."""
+    groups = {}
+    for s in stations:
+        pre, num = _fr_split(s["fr"])
+        groups.setdefault(pre, []).append((num, s["cd"], s))
+    if not groups:
+        return []
+    main_key = max(sorted(groups), key=lambda k: len(groups[k]))
+    main = [x[2] for x in sorted(groups[main_key], key=lambda x: (x[0], x[1]))]
+    paths = [main + ([main[0]] if circular and len(main) > 2 else [])]
+    for k in sorted(groups):
+        if k == main_key:
+            continue
+        br = [x[2] for x in sorted(groups[k], key=lambda x: (x[0], x[1]))]
+        junction = None
+        if k.startswith("-"):
+            base = to_int(k[1:])
+            junction = next((m for m in main if _fr_split(m["fr"])[1] == base), None)
+        else:
+            first = _fr_split(br[0]["fr"])[1]
+            lower = [m for m in main if _fr_split(m["fr"])[1] < first]
+            junction = lower[-1] if lower else None
+        paths.append(([junction] if junction else []) + br)
+    return paths
+
+
+# ------------------------------------------------------------------ 모으기
+
+class Network:
+    def __init__(self):
+        self.stops = {}    # id → dict
+        self.routes = []   # dict
+
+    def add_stop(self, sid, name, lat, lon, kind, no="", en=""):
+        if sid not in self.stops:
+            self.stops[sid] = {"id": sid, "n": name, "ne": en, "lat": lat, "lon": lon, "k": kind, "no": no}
+        return sid
+
+    def add_route(self, rid, name, kind, color, dirs, hw, first, last):
+        clean = []
+        for stops in dirs:
+            seq = []
+            for s in stops:
+                if not seq or seq[-1] != s:
+                    seq.append(s)
+            if len(seq) >= 2:
+                clean.append(seq)
+        if not clean or not hw:
+            return
+        self.routes.append({"id": rid, "name": name, "type": kind, "color": color, "dirs": clean,
+                            "hw": hw, "first": first or "05:00", "last": last or "23:00"})
+
+
+def bus_hw(term_wk, term_sa=0, term_su=0):
+    """배차(분). 출퇴근·그 밖 따로 없으면 같은 값. 토·일 없으면 평일×1.2·×1.3(어림)."""
+    if term_wk <= 0:
+        return None
+    sa = term_sa if term_sa > 0 else rnd(term_wk * 1.2)
+    su = term_su if term_su > 0 else rnd(term_wk * 1.3)
+    return {"wk": [term_wk, term_wk], "sa": [sa, sa], "su": [su, su]}
+
+
+def run_seconds(kind, a, b):
+    d = haversine(a["lat"], a["lon"], b["lat"], b["lon"])
+    if kind == "subway":
+        return max(60, rnd(d / 10.0 + 25))
+    return max(30, rnd(d * WALK_FACTOR / 4.5 + 15))
+
+
+def collect_seoul_bus(f, net, log):
+    routes = {}
+    for digit in "0123456789":
+        for r in parse_seoul_route_list(f.get("seoulbus", "getBusRouteList", {"strSrch": digit})):
+            routes.setdefault(r["id"], r)
+    for rid in sorted(routes):
+        r = routes[rid]
+        st = parse_seoul_route_stations(f.get("seoulbus", "getStaionByRoute", {"busRouteId": rid}))
+        dirs = []
+        for part in split_at_turn(st):
+            dirs.append([net.add_stop("S" + s["node"], s["name"], s["lat"], s["lon"], "bus", s["ars"])
+                         for s in part if not s["skip"]])
+        sub, color = SEOUL_RTYPE.get(r["rtype"], ("", "#3D5BAB"))
+        net.add_route("B" + rid, r["name"], "bus", color, dirs, bus_hw(r["term"]), r["first"], r["last"])
+    log["seoulbus_routes"] = len(routes)
+
+
+def collect_tago(f, net, log, prefixes=("31",)):
+    cities = parse_tago_cities(f.get("tago", "getCtyCodeList", {}), prefixes)
+    n = 0
+    for city in cities:
+        routes, page = [], 1
+        while True:
+            resp = f.get("tago", "getRouteNoList", {"cityCode": city, "numOfRows": 1000, "pageNo": page})
+            got = parse_tago_route_list(resp)
+            routes += got
+            if not got or page * 1000 >= tago_total(resp):
+                break
+            page += 1
+        for r in sorted(routes, key=lambda r: r["id"]):
+            info = parse_tago_route_info(f.get("tago", "getRouteInfoIem", {"cityCode": city, "routeId": r["id"]}))
+            by_dir = parse_tago_route_stops(f.get("tago", "getRouteAcctoThrghSttnList",
+                                                  {"cityCode": city, "routeId": r["id"], "numOfRows": 1000, "pageNo": 1}))
+            dirs = []
+            for d in sorted(by_dir):
+                dirs.append([net.add_stop("T" + s["node"], s["name"], s["lat"], s["lon"], "bus", s["ars"])
+                             for s in by_dir[d] if not s["skip"]])
+            hw = bus_hw(info.get("wk", 0), info.get("sa", 0), info.get("su", 0))
+            net.add_route("T" + r["id"], r["name"], "bus", "#3D5BAB", dirs, hw,
+                          info.get("first") or r["first"], info.get("last") or r["last"])
+            n += 1
+    log["tago_cities"] = len(cities)
+    log["tago_routes"] = n
+
+
+def collect_seoul_subway(f, net, log):
+    master = seoulopen_rows(f.get("seoulopen", "subwayStationMaster", {"start": 1, "end": 1000}), "subwayStationMaster")
+    info = seoulopen_rows(f.get("seoulopen", "SearchInfoBySubwayNameService", {"start": 1, "end": 1000}),
+                          "SearchInfoBySubwayNameService")
+    stations = parse_subway(master, info)
+    by_line = {}
+    for s in stations:
+        by_line.setdefault(s["line"], []).append(s)
+    for line in sorted(by_line):
+        paths = subway_paths(by_line[line], line in SUBWAY_CIRCULAR)
+        dirs = []
+        for p in paths:
+            ids = [net.add_stop("M" + s["cd"], s["name"] + "역", s["lat"], s["lon"], "subway", "", s["en"]) for s in p]
+            dirs += [ids, ids[::-1]]
+        net.add_route("L" + line, line, "subway", SUBWAY_COLOR.get(line, "#888888"), dirs,
+                      SUBWAY_HW.get(line, SUBWAY_HW_DEFAULT), SUBWAY_FIRST, SUBWAY_LAST)
+    log["subway_stations"] = len(stations)
+    log["subway_lines"] = len(by_line)
+
+
+# ------------------------------------------------------------------ 내보내기
+
+def transfers(stops):
+    """[(from, to, 초)] — 걷기: 직선×1.3 ≤ 300 m, 가까운 8곳. 지하철 같은 이름 역(600 m 안) = 240초."""
+    cell = 0.003
+    grid = {}
+    for s in stops.values():
+        grid.setdefault((int(math.floor(s["lat"] / cell)), int(math.floor(s["lon"] / cell))), []).append(s)
+    out = []
+    for sid in sorted(stops):
+        a = stops[sid]
+        ci, cj = int(math.floor(a["lat"] / cell)), int(math.floor(a["lon"] / cell))
+        walk, station = [], []
+        for di in (-2, -1, 0, 1, 2):
+            for dj in (-2, -1, 0, 1, 2):
+                for b in grid.get((ci + di, cj + dj), ()):
+                    if b["id"] == sid:
+                        continue
+                    d = haversine(a["lat"], a["lon"], b["lat"], b["lon"])
+                    if (a["k"] == b["k"] == "subway" and d <= STATION_SAME_MAX_M
+                            and norm_station(a["n"]) == norm_station(b["n"])):
+                        station.append(b["id"])
+                    elif rnd(d * WALK_FACTOR) <= XFER_MAX_M:
+                        walk.append((rnd(d * WALK_FACTOR), b["id"]))
+        walk.sort()
+        for bid in sorted(station):
+            out.append((sid, bid, STATION_XFER_S))
+        for m, bid in walk[:XFER_MAX_PER_STOP]:
+            out.append((sid, bid, rnd(m / PACE)))
+    return out
+
+
+def write(net, out_dir, made, sources):
+    tdir = os.path.join(out_dir, "transit")
+    os.makedirs(tdir, exist_ok=True)
+    used = set()
+    serving = {}
+    routes_out = []
+    for r in sorted(net.routes, key=lambda r: r["id"]):
+        dirs = []
+        for seq in r["dirs"]:
+            run = [run_seconds(r["type"], net.stops[a], net.stops[b]) for a, b in zip(seq, seq[1:])]
+            dirs.append({"to": net.stops[seq[-1]]["n"], "stops": seq, "run": run})
+            for s in seq:
+                used.add(s)
+                serving.setdefault(s, set()).add(r["id"])
+        routes_out.append({"id": r["id"], "name": r["name"], "type": r["type"], "color": r["color"], "dirs": dirs,
+                           "hw": r["hw"], "first": r["first"], "last": r["last"]})
+    stops = {k: v for k, v in net.stops.items() if k in used}
+    doc = {"v": 1, "made": made, "attr": ATTR, "routes": routes_out}
+    with open(os.path.join(tdir, "routes.json"), "w", encoding="utf-8") as f:
+        json.dump(doc, f, ensure_ascii=False, separators=(",", ":"))
+
+    tiles = {}
+    for s in stops.values():
+        tiles.setdefault(tile_of(s["lat"], s["lon"]), {"stops": [], "xfer": []})["stops"].append(s)
+    tile_by_stop = {s["id"]: tile_of(s["lat"], s["lon"]) for s in stops.values()}
+    xf = transfers(stops)
+    for a, b, sec in xf:
+        tiles[tile_by_stop[a]]["xfer"].append([a, b, sec])
+    total = 0
+    for (x, y), t in sorted(tiles.items()):
+        st = []
+        for s in sorted(t["stops"], key=lambda s: s["id"]):
+            o = {"id": s["id"], "n": s["n"]}
+            if s["ne"]:
+                o["ne"] = s["ne"]
+            o.update({"a": rnd(s["lat"] * 1e6), "o": rnd(s["lon"] * 1e6), "k": s["k"], "r": sorted(serving[s["id"]])})
+            if s["no"]:
+                o["no"] = s["no"]
+            st.append(o)
+        d = os.path.join(tdir, str(Z), str(x))
+        os.makedirs(d, exist_ok=True)
+        body = json.dumps({"v": 1, "z": Z, "x": x, "y": y, "stops": st, "xfer": t["xfer"]},
+                          ensure_ascii=False, separators=(",", ":"))
+        total += len(body.encode())
+        with open(os.path.join(d, "%d.json" % y), "w", encoding="utf-8") as f:
+            f.write(body)
+    meta = {"v": 1, "made": made, "attr": ATTR, "sources": sources, "z": Z,
+            "routes": len(routes_out), "stops": len(stops), "tiles": len(tiles), "xfer": len(xf),
+            "bytes_routes": os.path.getsize(os.path.join(tdir, "routes.json")), "bytes_tiles": total}
+    with open(os.path.join(tdir, "meta.json"), "w", encoding="utf-8") as f:
+        json.dump(meta, f, ensure_ascii=False, indent=1)
+    return meta
+
+
+def build(out_dir, fetcher, made=None, tago_prefixes=("31",)):
+    made = made or datetime.date.today().isoformat()
+    net, log, sources = Network(), {}, []
+    offline = fetcher.offline is not None
+    if offline or os.environ.get("DATA_GO_KR_KEY"):
+        collect_seoul_bus(fetcher, net, log)
+        sources.append("서울특별시_노선정보조회 서비스(공공데이터포털)")
+        collect_tago(fetcher, net, log, tago_prefixes)
+        sources.append("국토교통부_(TAGO)_버스노선정보(공공데이터포털)")
+    else:
+        print("DATA_GO_KR_KEY 없음 → 버스 건너뜀", file=sys.stderr)
+    if offline or os.environ.get("SEOUL_OPENAPI_KEY"):
+        collect_seoul_subway(fetcher, net, log)
+        sources.append("서울시 역사마스터 정보·지하철역 정보(서울 열린데이터광장)")
+    else:
+        print("SEOUL_OPENAPI_KEY 없음 → 지하철 건너뜀", file=sys.stderr)
+    if not net.routes:
+        print("노선이 하나도 없음 → 아무것도 쓰지 않음", file=sys.stderr)
+        return None
+    meta = write(net, out_dir, made, sources)
+    meta["log"] = log
+    meta["calls"] = fetcher.calls
+    meta["errors"] = fetcher.errors[:20]
+    return meta
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--offline", help="raw.json(요청 키 → 응답) — 시험용")
+    ap.add_argument("--cache", help="받은 응답 저장 폴더(다시 실행 때 재사용)")
+    ap.add_argument("--max-calls", type=int, default=20000)
+    ap.add_argument("--tago-prefix", default="31", help="TAGO 도시코드 머리(쉼표). 31 = 경기")
+    ap.add_argument("--made")
+    a = ap.parse_args()
+    offline = None
+    if a.offline:
+        with open(a.offline, encoding="utf-8") as f:
+            offline = json.load(f)
+    meta = build(a.out, Fetcher(offline, a.cache, a.max_calls), a.made, tuple(a.tago_prefix.split(",")))
+    print(json.dumps(meta, ensure_ascii=False, indent=1))
+    return 0 if meta else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
