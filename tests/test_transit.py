@@ -42,8 +42,9 @@ def check(name):
 
 RAW = json.load(open(os.path.join(FIX, "raw.json"), encoding="utf-8"))
 shutil.rmtree(NET, ignore_errors=True)
-META = bt.build(FIX, bt.Fetcher(offline=RAW), made="2026-12-07")
+META = bt.build(FIX, bt.Fetcher(offline=RAW), made="2026-12-07", exit_service="TEST_EXIT")
 ROUTES, TILE = tr.dir_loader(NET)
+HOL = tr.load_holidays(NET)
 RBY = {r["id"]: r for r in ROUTES["routes"]}
 
 
@@ -94,7 +95,9 @@ def _():
     assert RBY["B100100001"]["hw"] == {"wk": [8, 8], "sa": [10, 10], "su": [10, 10]}
     assert RBY["TGGB201000300"]["hw"] == {"wk": [20, 20], "sa": [25, 25], "su": [30, 30]}
     assert RBY["TGGB201000300"]["first"] == "05:30" and RBY["TGGB201000300"]["last"] == "22:30"
-    assert RBY["B100100001"]["first"] == "04:30" and RBY["B100100001"]["last"] == "23:00"
+    assert RBY["B100100001"]["first"] == "04:30" and RBY["B100100001"]["last"] == "24:30"  # 원본 00:30 → 다음날
+    assert bt.norm_first_last("23:30", "04:00") == ("23:30", "28:00")
+    assert bt.norm_first_last("05:30", "24:00") == ("05:30", "24:00") and bt.hhmm("2430") == "24:30"
 
 
 @check("TAGO: 경기(31)만, 하나뿐인 item(dict)도 읽음, 방향(updowncd)별")
@@ -161,6 +164,74 @@ def _():
                 os.environ[k] = v
 
 
+DAYTYPE_CASES = [  # (날짜, 시각, 운행일, day, t0초)
+    ("2026-12-11", "08:00", "2026-12-11", "wk", 28800),
+    ("2026-12-12", "00:10", "2026-12-11", "wk", 87000),
+    ("2026-12-12", "03:59", "2026-12-11", "wk", 100740),
+    ("2026-12-12", "04:00", "2026-12-12", "sa", 14400),
+    ("2026-12-14", "00:30", "2026-12-13", "su", 88200),
+    ("2026-12-25", "12:00", "2026-12-25", "su", 43200),
+    ("2026-12-26", "00:10", "2026-12-25", "su", 87000),
+    ("2026-02-16", "09:00", "2026-02-16", "su", 32400),
+    ("2026-06-03", "09:00", "2026-06-03", "su", 32400),
+    ("2026-05-01", "09:00", "2026-05-01", "su", 32400),
+    ("2026-06-06", "09:00", "2026-06-06", "su", 32400),
+    ("2026-06-08", "09:00", "2026-06-08", "wk", 32400),
+    ("2027-02-09", "09:00", "2027-02-09", "su", 32400),
+    ("2027-01-01", "00:30", "2026-12-31", "wk", 88200),
+    ("2028-03-04", "09:00", "2028-03-04", "sa", 32400),
+]
+
+
+@check("공휴일: data/holidays_kr.json → transit/holidays.json 복사, 2026·2027, 설·추석 3일·대체·선거일·노동절·제헌절")
+def _():
+    assert HOL["years"] == [2026, 2027] and META["holidays_years"] == [2026, 2027]
+    d = HOL["days"]
+    for k in ("2026-02-16", "2026-02-17", "2026-02-18", "2026-09-24", "2026-09-25", "2026-09-26", "2026-03-02",
+              "2026-06-03", "2026-05-01", "2026-07-17", "2027-02-09", "2027-05-03", "2027-12-27"):
+        assert k in d, k
+    assert "2026-06-08" not in d  # 현충일(토)은 대체공휴일 없음
+
+
+@check("운행일·요일 종류: 00:00–03:59는 앞날 24:00+, 공휴일 → su")
+def _():
+    for date, tm, sd, day, t0 in DAYTYPE_CASES:
+        assert tr.service_day(date, tm, HOL) == (sd, day, t0), (date, tm)
+
+
+@check("출구 자료: 필드 여러 이름(LAT/LOT·NODE_WKT·번호 글자), 좌표 없음·모르는 역 뺌")
+def _():
+    rows = bt.parse_exit_rows([{"SBWY_STN_NM": "강남역", "NODE_WKT": "POINT(127.0276 37.4979)"},
+                               {"STN_NM": "역삼", "EXIT_NO": "3번 출입구", "YCRD": "37.5", "XCRD": "127.03", "ELVTR_YN": "Y"},
+                               {"STN_NM": "x", "LAT": "0", "LOT": "0"}], "exit")
+    assert [(r["st"], r["no"], r["flags"]) for r in rows] == [("강남", "", 0), ("역삼", "3", 1)]
+    assert rows[0]["lat"] == 37.4979 and rows[0]["lon"] == 127.0276
+    assert META["log"]["exit_rows"] == 5 and META["log"]["elev_rows"] == 2
+
+
+@check("출구 붙이기: 같은 역 두 호선 모두, 번호 순, 엘리베이터 40 m 안 출구에 표시, 역 안 엘리베이터는 버림")
+def _():
+    st = all_stops()
+    ex9, ex3 = st["M0902"]["ex"], st["M0302"]["ex"]
+    assert ex9 == ex3 and [e[0] for e in ex9] == ["1", "2", "4", "5"]
+    assert {e[0]: e[3] for e in ex9} == {"1": 0, "2": 2, "4": 1, "5": 0}
+    assert "ex" not in st["M0901"] and "ex" not in st["S101001"]
+    assert META["exits"] == 8 and META["stations_with_exits"] == 2
+
+
+@check("출구 고르기: 엘리베이터는 +150 m까지 고름, 넘으면 가장 가까운 출구")
+def _():
+    ex = [["1", 37570000, 127000000, 0], ["2", 37570000, 127001000, 1]]  # 2번은 동쪽 약 88 m
+    m, e = tr.pick_exit(ex, 37.57, 126.9995)        # 1번 57 m · 2번 172 m → 2번(엘리베이터, +115)
+    assert e[0] == "2" and m == 172
+    m, e = tr.pick_exit(ex, 37.57, 126.9990)        # 1번 115 m · 2번 229 m … +114 → 2번
+    assert e[0] == "2"
+    m, e = tr.pick_exit(ex, 37.57, 126.9975)        # 1번 286 m · 2번 401 m … +115 → 2번
+    m2, e2 = tr.pick_exit([["1", 37570000, 127000000, 0], ["2", 37570000, 127002000, 1]], 37.57, 126.9990)
+    assert e2[0] == "1"                              # 2번 +229 m → 1번
+    assert tr.pick_exit([], 37.57, 127.0) is None
+
+
 # ---------------------------------------------------------------- 경로 시험 벡터
 
 CASES = [
@@ -175,13 +246,26 @@ CASES = [
     ("sunday_headway", "일요일 배차(경기 300번 30분)", (0, 50), (3650, 150), "su", "14:00"),
     ("out_of_service", "새벽 2시 → 첫차 전, 결과 없음", (0, 50), (2000, 50), "wk", "02:00"),
     ("offpeak_subway", "평일 낮(지하철 7분 배차)", (-2000, 650), (1060, 3050), "wk", "12:00"),
+    # v1.1 (12-07 21:05) — 7번째 값 date가 있으면 day 대신 운행일·공휴일 규칙
+    ("after_midnight", "토 00:10 → 금요일 운행일 24:10, 100번(막차 00:30→24:30) 평일 배차", (0, 50), (2000, 50),
+     "wk", "00:10", "2026-12-12"),
+    ("after_midnight_none", "토 01:00 → 25:00, 막차 지나 결과 없음", (0, 50), (2000, 50), "wk", "01:00", "2026-12-12"),
+    ("holiday_daytime", "성탄절(금) 14:00 → su, 경기 300번 30분 배차", (0, 50), (3650, 150), "wk", "14:00", "2026-12-25"),
+    ("holiday_after_midnight", "12-26(토) 00:10 → 성탄절 운행일 → su, 100번 10분 배차", (0, 50), (2000, 50),
+     "wk", "00:10", "2026-12-26"),
+    ("exit_elevator", "9호선 가운데역 내림 → 2번(가장 가까움) 대신 엘리베이터 4번(+124 m)", (-2000, 650), (960, 600),
+     "wk", "08:00"),
+    ("exit_nearest", "엘리베이터 4번이 +299 m → 가장 가까운 1번", (-2000, 650), (1000, 760), "wk", "08:00"),
+    ("exit_access", "출발도 출구 고르기(가운데역 엘리베이터 4번으로 들어감)", (960, 600), (4000, 650), "wk", "12:00"),
 ]
 
 
+
 def run(case):
-    _, _, o, d, day, tm = case
+    _, _, o, d, day, tm = case[:6]
+    date = case[6] if len(case) > 6 else None
     (olat, olon), (dlat, dlon) = ll(*o), ll(*d)
-    return tr.plan(ROUTES, TILE, olat, olon, dlat, dlon, day, tm), (olat, olon), (dlat, dlon)
+    return tr.plan(ROUTES, TILE, olat, olon, dlat, dlon, day, tm, date=date, holidays=HOL), (olat, olon), (dlat, dlon)
 
 
 RES = {c[0]: run(c)[0] for c in CASES}
@@ -248,6 +332,29 @@ def _():
     assert w == [3.5, 3.5]
 
 
+@check("경로: 자정 넘어 — 앞날 운행일(평일 배차), 막차 24:30 뒤엔 없음, 공휴일 운행일은 su")
+def _():
+    r = [l for l in RES["after_midnight"]["options"][0]["legs"] if l["leg"] == "ride"]
+    assert r[0]["name"] == "100" and r[0]["wait"] == 4.0
+    assert RES["after_midnight"]["options"][0]["arrive"].startswith("00:")
+    assert RES["after_midnight_none"]["options"] == []
+    h = [l for l in RES["holiday_after_midnight"]["options"][0]["legs"] if l["leg"] == "ride"]
+    assert h[0]["wait"] == 5.0
+    s = [l for l in RES["holiday_daytime"]["options"][0]["legs"] if l["leg"] == "ride"]
+    assert s[-1]["wait"] == 15.0
+
+
+@check("경로: 지하철 출구 — 엘리베이터 +150 m 안이면 그 출구, 아니면 가장 가까운 출구, 출발도 출구")
+def _():
+    def last_walk(name):
+        return RES[name]["options"][0]["legs"][-1]
+    assert rides(RES["exit_elevator"])[-1] == ("9호선", "M0901", "M0902")
+    assert (last_walk("exit_elevator")["exit"], last_walk("exit_elevator")["exit_flags"]) == ("4", 1)
+    assert last_walk("exit_nearest")["exit"] == "1" and last_walk("exit_nearest")["exit_flags"] == 0
+    first = RES["exit_access"]["options"][0]["legs"][0]
+    assert first["exit"] == "4" and first["to"] in ("M0902", "M0302")
+
+
 @check("경로: 걸음 0.6 m/s → 더 오래, 결과는 그대로 계산됨")
 def _():
     (olat, olon), (dlat, dlon) = ll(0, 50), ll(2000, 50)
@@ -261,14 +368,21 @@ def export_vectors():
     cases = []
     for c in CASES:
         res, (olat, olon), (dlat, dlon) = run(c)
-        cases.append({"name": c[0], "note": c[1], "origin": {"lat": olat, "lon": olon},
-                      "dest": {"lat": dlat, "lon": dlon}, "day": c[4], "time": c[5], "pace": 0.9,
-                      "expect": res})
+        one = {"name": c[0], "note": c[1], "origin": {"lat": olat, "lon": olon},
+               "dest": {"lat": dlat, "lon": dlon}, "day": c[4], "time": c[5], "pace": 0.9}
+        if len(c) > 6:
+            one["date"] = c[6]
+        one["expect"] = res
+        cases.append(one)
     doc = {
         "v": 1,
+        "v1_1": "12-07 21:05 — date(있으면 day 대신 운행일·공휴일 규칙, 공휴일은 transit_fixture/transit/holidays.json), "
+                "00:00–03:59 = 앞날 운행일 24:00+, 운행 = t 또는 t−86400, 출구 고르기(exit·exit_flags). "
+                "day_type_cases: service_day(date, time) → [운행일, day, t0초]",
+        "day_type_cases": [{"date": a, "time": b, "service_date": c, "day": d, "t0": e} for a, b, c, d, e in DAYTYPE_CASES],
         "about": "대중교통 경로 공용 시험 벡터 — tools/transit_ref.py 결과. 세 앱은 같은 네트워크로 같은 options를 내야 함.",
         "network": "transit_fixture/transit (routes.json + 13/x/y.json, 이 파일 기준 상대 경로)",
-        "compare": "options 개수·순서, 각 option의 rides·transfers·totalSec·scoreSec, legs의 leg·to·m·s·route·board·alight·stops·wait (분 값은 rnd(초/6)/10)",
+        "compare": "options 개수·순서, 각 option의 rides·transfers·totalSec·scoreSec·arrive, legs의 leg·to·m·s·route·board·alight·stops·wait·exit·exit_flags (분 값은 rnd(초/6)/10)",
         "day": "wk 평일 · sa 토 · su 일·공휴일",
         "cases": cases,
     }
@@ -285,7 +399,7 @@ def _():
     assert len(doc["cases"]) >= 8
     for c in doc["cases"]:
         got = tr.plan(ROUTES, TILE, c["origin"]["lat"], c["origin"]["lon"], c["dest"]["lat"], c["dest"]["lon"],
-                      c["day"], c["time"], c["pace"])
+                      c["day"], c["time"], c["pace"], c.get("date"), HOL)
         assert got == c["expect"], c["name"]
 
 

@@ -5,6 +5,7 @@
 ## 현재 상태
 - 도구 완성: `tools/build_tiles.py`(OSM pbf → z14 JSON 조각), `tools/route_ref.py`(기준 경로 계산기), `tests/`(시험 14개 + 공용 경로 시험 vectors.json 6문제 — 갤럭시·아이폰·웹 구현이 모두 일치).
 - **대중교통 조각 v1(12-07, 아직 실제 실행 전)**: `tools/build_transit.py`(공공데이터 → `transit/routes.json` + `transit/13/{x}/{y}.json`), `tools/transit_ref.py`(배차 기반 RAPTOR 기준 계산기), `tests/test_transit.py`(시험 19개, 가짜 API 응답 `tests/transit_fixture/raw.json`) + 공용 벡터 `tests/transit_vectors.json`(11문제, 네트워크 `tests/transit_fixture/transit/`). 형식 약속 `docs/TRANSIT_CONTRACT.md`(관리자 창) · 자세히 `docs/TRANSIT_FORMAT.md`. 출처 표시 「출처: 공공데이터포털·서울 열린데이터광장(공공누리 1유형)」 필수.
+- **대중교통 v1.1(12-07 21:05)**: 자정 넘어(운행일 04:00~03:59, 00–03시는 앞날 24:00+, 막차<첫차면 "24:30"처럼 +24h), 공휴일(`data/holidays_kr.json` 2026·2027 → `transit/holidays.json`, 공휴일 → su), 지하철 출구 `ex`(엘리베이터 출구 +150 m까지 우선, 걷기 다리 `exit`·`exit_flags`). 시험 26개, 벡터 18문제(v1 11개 그대로) + day_type_cases 15개. 실시간 도착은 HS 서버 결정 전이라 안 함.
 - 대중교통 키(HS가 신청 → 저장소 Settings → Secrets → Actions): `DATA_GO_KR_KEY`(공공데이터포털: 서울특별시_노선정보조회 서비스 + 국토교통부_(TAGO)_버스노선정보 활용신청), `SEOUL_OPENAPI_KEY`(서울 열린데이터광장 일반 인증키). 키 없으면 그 출처만 건너뛰고 걷는 길 조각은 그대로 올라감(continue-on-error).
 - 2026-12-07 첫 실행 성공(5분, 메모리 4.7GB): 길 1,853,344개 중 1,764,616개, **조각 27,485개, 817MB**(압축 전) → gh-pages 올림. Pages 켜기는 HS가 설정에서(이 작업 환경은 Pages API 막힘).
 
@@ -22,10 +23,12 @@
 ## 다음 할 일
 1. v2 실제 실행(12-07): 조각 27,485개 **173MB**(v1 817MB의 21%), 7분, 메모리 5.7GB. 세 앱 v1·v2 모두 읽음.
 2. POI(눈에 띄는 건물, `p` 배열), 쉼터·벤치·화장실 추가(이쪽이에요 SPEC ★★★★★++).
-3. 대중교통: 키 넣고 첫 실행 → meta.json 크기·호출 수·오류 확인, 지하철 노선 순서(외부코드 어림) 눈으로 확인, 지하철 실제 시간표로 배차 바꾸기, 출구(엘리베이터) `ex` 붙이기, 부산 등 지역 넓히기.
+3. 출구 자료 서비스 이름 확인: 엘리베이터 기본 `tbTraficElvtr`(미확인), 출입구는 이름 모름 → 기본 안 받음. 열린데이터광장 Open API 탭에서 이름 확인 → `build_transit.py` `SEOUL_EXIT_SERVICE`/`SEOUL_ELEV_SERVICE`. 첫 실행 meta `log.exit_rows`·`elev_rows`·`exits`로 확인. 공휴일은 해마다 12월에 다음 해 추가.
+4. 대중교통: 키 넣고 첫 실행 → meta.json 크기·호출 수·오류 확인, 지하철 노선 순서(외부코드 어림) 눈으로 확인, 지하철 실제 시간표로 배차 바꾸기, 출구(엘리베이터) `ex` 붙이기, 부산 등 지역 넓히기.
 
 ## 주의
 - Pages 사이트 권장 한도 약 1GB. 넘으면 나라별 저장소 또는 Cloudflare R2.
+- 대중교통 규칙(운행일·공휴일·출구)을 바꾸면 세 앱과 transit_vectors.json 함께.
 - 조각 규칙을 바꾸면 세 앱(this-way android/ios/web)과 vectors.json을 함께 바꿀 것. 대중교통 형식은 관리자 창 약속(TRANSIT_CONTRACT.md)이 먼저.
 - 대중교통 API 개발계정 하루 한도 주의(서울 버스 약 1,000건 → 노선 약 600개 겨우). 키 값은 비밀값으로만, 로그·캐시 파일 이름에 넣지 않음.
 
@@ -35,4 +38,4 @@
 ## 아이폰 대응
 - 해당 없음(데이터 저장소). 아이폰 앱도 같은 조각을 씀.
 
-마지막 갱신: 2026-12-07
+마지막 갱신: 2026-12-07 (대중교통 v1.1)

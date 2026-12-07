@@ -14,7 +14,7 @@
      "routeType": "3",
      "term": "8",
      "firstBusTm": "20150101043000",
-     "lastBusTm": "20150101230000",
+     "lastBusTm": "20150101003000",
      "stStationNm": "가정류장",
      "edStationNm": "동쪽끝"
     },
@@ -56,7 +56,7 @@
      "routeType": "3",
      "term": "8",
      "firstBusTm": "20150101043000",
-     "lastBusTm": "20150101230000",
+     "lastBusTm": "20150101003000",
      "stStationNm": "가정류장",
      "edStationNm": "동쪽끝"
     },
@@ -887,6 +887,78 @@
     "pageNo": 1,
     "totalCount": 1
    }
+  }
+ },
+ "seoulopen:TEST_EXIT?end=1000&start=1": {
+  "TEST_EXIT": {
+   "list_total_count": 6,
+   "RESULT": {
+    "CODE": "INFO-000",
+    "MESSAGE": "정상 처리되었습니다"
+   },
+   "row": [
+    {
+     "STATION_NM": "가운데",
+     "LINE_NUM": "09호선",
+     "EXIT_NO": "1번 출입구",
+     "LAT": "37.5761154",
+     "LOT": "126.9883463"
+    },
+    {
+     "STATION_NM": "가운데",
+     "LINE_NUM": "09호선",
+     "EXIT_NO": "2번 출입구",
+     "LAT": "37.5753959",
+     "LOT": "126.9872117",
+     "ESCLTR_YN": "Y"
+    },
+    {
+     "STATION_NM": "가운데",
+     "LINE_NUM": "09호선",
+     "EXIT_NO": "4번 출입구",
+     "LAT": "37.5740469",
+     "LOT": "126.9883463"
+    },
+    {
+     "STATION_CD": "0902",
+     "EXIT_NO": "5",
+     "LAT": "37.5753959",
+     "LOT": "126.989481"
+    },
+    {
+     "STATION_NM": "가운데",
+     "EXIT_NO": "6"
+    },
+    {
+     "STATION_NM": "없는역",
+     "LINE_NUM": "09호선",
+     "EXIT_NO": "1",
+     "LAT": "37.6509388",
+     "LOT": "126.874883"
+    }
+   ]
+  }
+ },
+ "seoulopen:tbTraficElvtr?end=1000&start=1": {
+  "tbTraficElvtr": {
+   "list_total_count": 2,
+   "RESULT": {
+    "CODE": "INFO-000",
+    "MESSAGE": "정상 처리되었습니다"
+   },
+   "row": [
+    {
+     "NODE_ID": "E1",
+     "NODE_WKT": "POINT(126.9884598 37.5740919)",
+     "SBWY_STN_NM": "가운데역",
+     "SBWY_STN_CD": ""
+    },
+    {
+     "NODE_ID": "E2",
+     "NODE_WKT": "POINT(126.9883463 37.5753959)",
+     "SBWY_STN_NM": "가운데역"
+    }
+   ]
   }
  }
 }

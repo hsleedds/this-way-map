@@ -10,12 +10,20 @@
     xfer 초(조각, 0.9 m/s 기준)는 걸음이 다르면 rnd(초 × 0.9 / 걸음).
  1. 조각: 출발·도착을 담는 z13 사각형 + 사방 1조각. 없는 조각은 빈 조각. 이 조각들의 정류장만 「쓸 수 있는 정류장」
     (타기·내리기·갈아타기·걷기). 노선은 routes.json 전부. 쓸 수 없는 정류장은 지나가기만(정거장 수에는 셈).
- 2. 시간: 출발 시각 t0(초, 자정부터). 출퇴근 = 07:00 ≤ t < 09:00 또는 17:00 ≤ t < 19:00 (t mod 86400).
+ 2. 시간(v1.1): 「운행일」 = 04:00부터 다음날 03:59까지. 입력 시각 hh:mm이 00:00–03:59면 앞날의 운행일
+    → t0 = 초 + 86400 (예: 00:10 → 24:10 = 87000초). 04:00–23:59면 t0 = 초 그대로.
+    날짜(date "YYYY-MM-DD")를 주면 운행일 날짜 = date(00:00–03:59면 date − 1일), day = day_type(운행일 날짜).
+    날짜 없이 day만 주면 day를 운행일의 요일 종류로 그대로 씀(00:10에 day=wk = 「평일 운행일의 24:10」).
+    day_type(날짜) = 공휴일 목록(holidays.json days)에 있으면 su, 아니면 일요일 su · 토요일 sa · 그 밖 wk.
+    (목록에 없는 해는 주말만 봄 — 해마다 다음 해를 추가.)
+    출퇴근 = 07:00 ≤ t mod 86400 < 09:00 또는 17:00 ≤ t mod 86400 < 19:00.
     배차 hw = hw[day][0 출퇴근 | 1 그 밖] (null·0이면 그날 안 다님). 기다림 = hw × 30초.
-    운행: dir의 i번째 정류장에서 탈 수 있는 때 = first + off_i ≤ t ≤ last + off_i (off_i = run[0..i) 합,
-    last < first면 last + 24시간). first/last 없으면 늘 운행.
+    운행: dir의 i번째 정류장에서 탈 수 있는 때 = t 또는 t − 86400 가운데 하나라도
+    first + off_i ≤ 그 값 ≤ last + off_i (off_i = run[0..i) 합, 시각 "HH:MM"의 HH는 24 이상 가능,
+    그래도 last < first면 last + 24시간). first/last 없으면 늘 운행. 아무 노선도 못 타면 결과는 걷기만 또는 빈 목록.
  3. 점수(초) = 걸린 시간 + 걷는 초 × 0.5 + 환승 × 480. RAPTOR 이름표 = (점수, 시각) 사전순 작은 것.
- 4. 0회: 쓸 수 있는 정류장마다 출발 걷기 m ≤ 600 → 이름표[0].
+ 4. 0회: 쓸 수 있는 정류장마다 출발 걷기 m ≤ 600 → 이름표[0]. 걷기 m은 정류장 좌표에서 재되,
+    정류장에 출구 ex가 있으면(지하철) 「출구 고르기」로 고른 출구 좌표에서 잰다(아래 8).
     k회(1~3): 이름표[k−1]이 있는 정류장을 지나는 (노선, dir)을 노선 id·dir 순으로, 그 정류장 가운데
     가장 앞 위치부터 끝까지 훑음. 위치 j마다 (1) 타고 있으면 도착 이름표 후보(점수·시각 + run 합) →
     탄이름표[k] 개선, (2) 이름표[k−1]이 있고 운행 중이면 새로 타기 후보 = 이름표 + 기다림 (+480, k ≥ 2);
@@ -23,17 +31,27 @@
     그다음 이름표[k] = 탄이름표[k] 복사, 탄이름표[k] 정류장(id 순)마다 xfer(쓸 수 있는 정류장으로만)
     → 이름표[k] 개선(걷는 초로 셈). xfer에서 다시 xfer 없음. 같은 정류장은 위치마다 따로 봄.
  5. 도착: k마다 탄이름표[k] 정류장에서 도착 걷기 m ≤ 600 → (점수, 시각, 정류장 id) 가장 작은 것 하나.
+    도착 걷기도 ex가 있으면 고른 출구에서 잰다(아래 8).
     걷기만: 직선 ×1.3 ≤ 1200 m이면 0회 후보.
  6. 고르기: 후보를 탄 횟수 순으로 보며, 앞서 남긴 것(더 적게 탄 것)들보다 시각이 **더 빨라야** 남김
     (시간·환승 파레토). 남은 것을 (점수, 탄 횟수) 순으로 최대 3개.
  7. 결과: options[{legs, totalMin, transfers, score, ...}] — 분은 rnd(초/6)/10 (0.1분).
     legs: {"leg":"walk", to, m, min} · {"leg":"ride", route, name, type, board, alight, stops, wait, min, dir_to}
     to = 정류장 id 또는 "dest". 환승 걷기도 walk(m = rnd(초 × 걸음), xfer:true).
+    출구를 쓴 걷기(출발 걷기 = 다음 정류장의 출구, 도착 걷기 = 내린 정류장의 출구)에는
+    "exit": 출구 번호(문자열), "exit_flags": 비트(1 엘리베이터, 2 에스컬레이터)를 붙인다.
+ 8. 출구 고르기(v1.1, 어르신): ex = [[번호, a, o, flags]]. 출구마다 d = rnd(직선(출구, 목표점) × 1.3).
+    best = 가장 작은 d. 엘리베이터 출구(flags & 1) 가운데 d ≤ best + 150 이고 d ≤ 600 인 것이 있으면
+    그중 (d, ex 안 순서) 가장 작은 것, 없으면 전체에서 (d, ex 안 순서) 가장 작은 것. 걷기 m = 그 d.
+    목표점 = 출발 걷기면 출발지, 도착 걷기면 목적지. 환승 걷기(xfer)는 출구를 안 씀.
+ 9. 실시간 도착은 v1.1에도 없음(서버 결정 전). 넣을 자리: ride 다리의 board(S/T 뒤 값)·정류장 no로 조회.
 
 사용:
   python3 tools/transit_ref.py --net tests/transit_fixture/transit --from 37.57,126.977 --to 37.58,126.99 --day wk --time 08:00
+  python3 tools/transit_ref.py --net tests/transit_fixture/transit --from ... --to ... --date 2026-12-26 --time 00:10
 """
 import argparse
+import datetime
 import json
 import math
 import os
@@ -50,6 +68,8 @@ WALK_EXTRA = 0.5
 MAX_RIDES = 3
 MAX_OPTIONS = 3
 DAYS = ("wk", "sa", "su")
+SERVICE_DAY_START = 4 * 3600   # 운행일 시작 04:00
+ELEV_EXTRA_M = 150             # 엘리베이터 출구면 이만큼 더 걸어도 고름
 
 
 def rnd(x):
@@ -78,6 +98,38 @@ def mins(s):
     return rnd(s / 6.0) / 10.0
 
 
+def day_type(date, holidays=None):
+    """'YYYY-MM-DD' → wk/sa/su. holidays = holidays.json 문서(또는 days dict)."""
+    days = {}
+    if holidays:
+        days = holidays.get("days", holidays)
+    if date in days:
+        return "su"
+    wd = datetime.date.fromisoformat(date).weekday()
+    return "su" if wd == 6 else "sa" if wd == 5 else "wk"
+
+
+def service_day(date, time_hm, holidays=None):
+    """(날짜, 시각) → (운행일 날짜, day, t0초). 00:00–03:59는 앞날 운행일의 24:00+."""
+    t = secs(time_hm)
+    if t < SERVICE_DAY_START:
+        t += 86400
+        if date:
+            date = (datetime.date.fromisoformat(date) - datetime.timedelta(days=1)).isoformat()
+    return date, (day_type(date, holidays) if date else None), t
+
+
+def pick_exit(ex, lat, lon):
+    """규칙 8 → (m, 출구) 또는 None(ex 없음)."""
+    if not ex:
+        return None
+    ds = [(rnd(haversine(e[1] / 1e6, e[2] / 1e6, lat, lon) * WALK_FACTOR), i, e) for i, e in enumerate(ex)]
+    best = min(d[0] for d in ds)
+    el = [d for d in ds if (d[2][3] & 1) and d[0] <= best + ELEV_EXTRA_M and d[0] <= ACCESS_MAX_M]
+    d = min(el or ds, key=lambda d: (d[0], d[1]))
+    return d[0], d[2]
+
+
 def dir_loader(net_dir):
     """폴더(transit/) → (routes 문서, 조각 읽기 함수)."""
     with open(os.path.join(net_dir, "routes.json"), encoding="utf-8") as f:
@@ -92,6 +144,14 @@ def dir_loader(net_dir):
     return routes, tile
 
 
+def load_holidays(net_dir):
+    p = os.path.join(net_dir, "holidays.json")
+    if not os.path.exists(p):
+        return None
+    with open(p, encoding="utf-8") as f:
+        return json.load(f)
+
+
 class Label:
     __slots__ = ("score", "t", "walk_s", "prev", "kind", "info")
 
@@ -102,10 +162,13 @@ class Label:
         return (self.score, self.t)
 
 
-def plan(routes_doc, get_tile, o_lat, o_lon, d_lat, d_lon, day="wk", time_hm="08:00", pace=PACE):
+def plan(routes_doc, get_tile, o_lat, o_lon, d_lat, d_lon, day="wk", time_hm="08:00", pace=PACE,
+         date=None, holidays=None):
+    """date("YYYY-MM-DD")가 있으면 day는 무시하고 운행일·공휴일 규칙(2)으로 정함."""
+    _, dday, t0 = service_day(date, time_hm, holidays)
+    day = dday or day
     if day not in DAYS:
         raise ValueError("day는 wk/sa/su")
-    t0 = secs(time_hm)
 
     # 1. 조각
     x0, y0 = tile_of(o_lat, o_lon)
@@ -144,19 +207,26 @@ def plan(routes_doc, get_tile, o_lat, o_lon, d_lat, d_lon, day="wk", time_hm="08
         f, l = secs(r["first"]), secs(r["last"])
         if l < f:
             l += 86400
-        return f + off <= t <= l + off
+        return f + off <= t <= l + off or f + off <= t - 86400 <= l + off
 
     def better(new, old):
         return old is None or new.key() < old.key()
 
     # 4. 0회
     labels = [{}]
-    for sid in sorted(stops):
+    def stop_walk(sid, lat, lon):
+        """정류장(또는 고른 출구) ↔ (lat, lon) 걷는 m, 출구."""
+        pe = pick_exit(stops[sid].get("ex"), lat, lon)
+        if pe:
+            return pe
         la, lo = ll(sid)
-        m = walk_m(o_lat, o_lon, la, lo)
+        return walk_m(lat, lon, la, lo), None
+
+    for sid in sorted(stops):
+        m, ex = stop_walk(sid, o_lat, o_lon)
         if m <= ACCESS_MAX_M:
             ws = rnd(m / pace)
-            labels[0][sid] = Label(ws + WALK_EXTRA * ws, t0 + ws, ws, None, "access", {"m": m, "s": ws})
+            labels[0][sid] = Label(ws + WALK_EXTRA * ws, t0 + ws, ws, None, "access", {"m": m, "s": ws, "ex": ex})
     rides = [None]
     # 노선 위치 찾기: 정류장 → [(노선 id, dir, 위치)]
     where = {}
@@ -230,17 +300,19 @@ def plan(routes_doc, get_tile, o_lat, o_lon, d_lat, d_lon, day="wk", time_hm="08
         best = None
         for sid in sorted(rides[k]):
             L = rides[k][sid]
-            la, lo = ll(sid)
-            m = walk_m(la, lo, d_lat, d_lon)
+            m, ex = stop_walk(sid, d_lat, d_lon)
             if m > ACCESS_MAX_M:
                 continue
             ws = rnd(m / pace)
             key = (L.score + ws + WALK_EXTRA * ws, L.t + ws, sid)
             if best is None or key < best[0]:
-                best = (key, L, m, ws)
+                best = (key, L, m, ws, ex)
         if best:
-            (score, t, _), L, m, ws = best
-            legs = legs_of(L, routes, stops) + [{"leg": "walk", "to": "dest", "m": m, "min": mins(ws), "s": ws}]
+            (score, t, _), L, m, ws, ex = best
+            last = {"leg": "walk", "to": "dest", "m": m, "min": mins(ws), "s": ws}
+            if ex:
+                last["exit"], last["exit_flags"] = ex[0], ex[3]
+            legs = legs_of(L, routes, stops) + [last]
             cands.append((k, score, t, legs))
 
     # 6. 고르기
@@ -272,8 +344,11 @@ def legs_of(L, routes, stops):
         c = chain[i]
         if c.kind == "access":
             nxt = chain[i + 1]
-            legs.append({"leg": "walk", "to": routes[nxt.info["route"]]["dirs"][nxt.info["dir"]]["stops"][nxt.info["j"]],
-                         "m": c.info["m"], "min": mins(c.info["s"]), "s": c.info["s"]})
+            w = {"leg": "walk", "to": routes[nxt.info["route"]]["dirs"][nxt.info["dir"]]["stops"][nxt.info["j"]],
+                 "m": c.info["m"], "min": mins(c.info["s"]), "s": c.info["s"]}
+            if c.info.get("ex"):
+                w["exit"], w["exit_flags"] = c.info["ex"][0], c.info["ex"][3]
+            legs.append(w)
         elif c.kind == "board":
             a = chain[i + 1]
             r = routes[c.info["route"]]
@@ -297,13 +372,15 @@ def main():
     ap.add_argument("--from", dest="o", required=True)
     ap.add_argument("--to", dest="d", required=True)
     ap.add_argument("--day", default="wk")
+    ap.add_argument("--date", help="YYYY-MM-DD (주면 day 대신 운행일·공휴일 규칙)")
     ap.add_argument("--time", default="08:00")
     ap.add_argument("--pace", type=float, default=PACE)
     a = ap.parse_args()
     routes, tile = dir_loader(a.net)
     o = [float(v) for v in a.o.split(",")]
     d = [float(v) for v in a.d.split(",")]
-    print(json.dumps(plan(routes, tile, o[0], o[1], d[0], d[1], a.day, a.time, a.pace), ensure_ascii=False, indent=1))
+    res = plan(routes, tile, o[0], o[1], d[0], d[1], a.day, a.time, a.pace, a.date, load_holidays(a.net))
+    print(json.dumps(res, ensure_ascii=False, indent=1))
 
 
 if __name__ == "__main__":

@@ -15,6 +15,9 @@
   SEOUL_OPENAPI_KEY 서울 열린데이터광장  http://openapi.seoul.go.kr:8088/<KEY>/json/<서비스>/<시작>/<끝>/
         subwayStationMaster            서울시 역사마스터 정보(역 좌표)
         SearchInfoBySubwayNameService  서울시 지하철역 정보 검색(역명)(외부코드 FR_CODE·영문 이름)
+        (v1.1) 지하철 출구·엘리베이터 — 서비스 이름은 --exit-service / --elev-service (기본값·확인 상태는
+        TRANSIT_FORMAT.md 6장). 응답 필드는 여러 이름을 받아 줌(parse_exit_rows).
+  공휴일: data/holidays_kr.json → <out>/transit/holidays.json 그대로 복사(day_type 규칙은 transit_ref.py).
 
 파싱 함수(parse_*)는 모두 순수 함수 — tests/test_transit.py가 tests/transit_fixture/raw.json으로 시험.
 
@@ -60,6 +63,12 @@ SUBWAY_CIRCULAR = {"2호선"}
 SUBWAY_HW_DEFAULT = {"wk": [4, 7], "sa": [6, 8], "su": [7, 9]}
 SUBWAY_HW = {"2호선": {"wk": [3, 6], "sa": [5, 7], "su": [6, 8]}}
 SUBWAY_FIRST, SUBWAY_LAST = "05:30", "24:00"
+# v1.1 출구·엘리베이터 (서울 열린데이터광장). 빈 문자열이면 그 자료는 안 받음.
+SEOUL_EXIT_SERVICE = ""               # 지하철 출입구 위치(번호·좌표) — 서비스 이름 확인 뒤 채움
+SEOUL_ELEV_SERVICE = "tbTraficElvtr"  # 「서울시 지하철역 엘리베이터 위치정보」
+EXIT_STATION_MAX_M = 400   # 출구 ↔ 역(정류장) 직선 한도
+ELEV_EXIT_MAX_M = 40       # 엘리베이터 ↔ 출구 직선 한도(이 안이면 그 출구에 엘리베이터 표시)
+HOLIDAYS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "holidays_kr.json")
 
 
 def rnd(x):
@@ -94,6 +103,17 @@ def hhmm(s):
     if h > 29 or m > 59:
         return None
     return "%02d:%02d" % (h, m)
+
+
+def norm_first_last(first, last):
+    """막차가 첫차보다 이르면 다음날 → +24시간("00:30" → "24:30"). 둘 다 있어야 바꿈."""
+    if not first or not last:
+        return first, last
+    fh, fm = (int(v) for v in first.split(":"))
+    lh, lm = (int(v) for v in last.split(":"))
+    if lh * 60 + lm < fh * 60 + fm:
+        lh += 24
+    return first, "%02d:%02d" % (lh, lm)
 
 
 def as_list(x):
@@ -362,6 +382,121 @@ def subway_paths(stations, circular=False):
     return paths
 
 
+def _first(row, names):
+    for n in names:
+        v = row.get(n)
+        if v not in (None, ""):
+            return v
+    return None
+
+
+def row_latlon(row):
+    """LAT/LOT · YCRD/XCRD · LAT/LNG · NODE_WKT 'POINT(경도 위도)' → (위도, 경도) 또는 None (한국 범위만)."""
+    wkt = _first(row, ("NODE_WKT", "WKT", "GEOM"))
+    cands = []
+    if wkt and "POINT" in str(wkt).upper():
+        try:
+            inner = str(wkt)[str(wkt).index("(") + 1:str(wkt).rindex(")")].replace(",", " ").split()
+            cands.append((float(inner[1]), float(inner[0])))
+        except (ValueError, IndexError):
+            pass
+    for la, lo in (("LAT", "LOT"), ("LAT", "LNG"), ("LAT", "LON"), ("YCRD", "XCRD"), ("Y", "X"),
+                   ("CRDNT_Y", "CRDNT_X"), ("LATITUDE", "LONGITUDE")):
+        try:
+            cands.append((float(row[la]), float(row[lo])))
+        except (KeyError, TypeError, ValueError):
+            continue
+    for lat, lon in cands:
+        if 33 <= lat <= 39 and 124 <= lon <= 132:
+            return lat, lon
+    return None
+
+
+def exit_no(text):
+    """'3번 출입구' · '3' · '2-1번출구' · 'Exit 4' → '3' · '3' · '2-1' · '4' (없으면 '')."""
+    t = str(text or "")
+    i = 0
+    while i < len(t) and not t[i].isdigit():
+        i += 1
+    j = i
+    while j < len(t) and (t[j].isdigit() or (t[j] == "-" and j + 1 < len(t) and t[j + 1].isdigit())):
+        j += 1
+    return t[i:j]
+
+
+def _yes(v):
+    return str(v or "").strip().upper() in ("Y", "YES", "1", "TRUE", "O", "있음", "설치")
+
+
+def parse_exit_rows(rows, kind):
+    """출구(kind='exit')·엘리베이터(kind='elev') 행 → [{st_cd, st, line, no, lat, lon, flags}].
+    좌표 없는 행은 뺌. 엘리베이터 행: 출구 번호가 적혀 있으면 no(아니면 '')."""
+    out = []
+    for r in rows:
+        p = row_latlon(r)
+        if not p:
+            continue
+        st = norm_station(_first(r, ("SBWY_STN_NM", "STATION_NM", "STN_NM", "BLDN_NM", "역명", "STTN_NM")) or "")
+        cd = str(_first(r, ("SBWY_STN_CD", "STATION_CD", "STN_CD", "BLDN_ID")) or "").strip()
+        line = norm_line(_first(r, ("SBWY_ROUT_LN", "LINE_NUM", "ROUTE", "LINE", "호선")) or "")
+        no = exit_no(_first(r, ("EXIT_NO", "ENTRC_NO", "EXIT_NM", "ENTRC_NM", "EXIT", "출입구번호", "출구번호")))
+        if kind == "elev":
+            flags = 1
+        else:
+            flags = (1 if _yes(_first(r, ("ELVTR_YN", "ELVT_YN", "EV_YN", "엘리베이터"))) else 0) | \
+                    (2 if _yes(_first(r, ("ESCLTR_YN", "ESCL_YN", "ES_YN", "에스컬레이터"))) else 0)
+        if not st and not cd:
+            continue
+        out.append({"st_cd": cd, "st": st, "line": line, "no": no, "lat": p[0], "lon": p[1], "flags": flags})
+    return out
+
+
+def attach_exits(stops, exits, elevs):
+    """지하철 정류장마다 ex = [[번호, a, o, flags]] (번호 순, 같은 번호는 하나).
+    - 출구는 역 코드(M+코드)가 맞거나, 역 이름(norm_station)이 같고 직선 400 m 안인 지하철 정류장 모두에 붙음
+      (같은 역 다른 호선이 같은 출구를 씀).
+    - 엘리베이터: 같은 역 출구 가운데 직선 40 m 안 가장 가까운 출구에 flags |= 1. 출구 번호가 적힌
+      엘리베이터는 그 번호 출구에 |= 1(없으면 그 자리를 그 번호 출구로 더함). 둘 다 아니면 버림(역 안 엘리베이터일 수 있음).
+    → 붙은 출구 수."""
+    subway = [s for s in stops.values() if s["k"] == "subway"]
+    by_name = {}
+    for s in subway:
+        by_name.setdefault(norm_station(s["n"]), []).append(s)
+
+    def targets(e):
+        out = []
+        if e["st_cd"] and ("M" + e["st_cd"]) in stops:
+            base = stops["M" + e["st_cd"]]
+            out = [s for s in by_name.get(norm_station(base["n"]), [])
+                   if haversine(s["lat"], s["lon"], e["lat"], e["lon"]) <= EXIT_STATION_MAX_M]
+            return out or [base]
+        return [s for s in by_name.get(e["st"], []) if haversine(s["lat"], s["lon"], e["lat"], e["lon"]) <= EXIT_STATION_MAX_M]
+
+    ex = {}   # stop id → {번호: [no, lat, lon, flags]}
+    for e in exits:
+        if not e["no"]:
+            continue
+        for s in targets(e):
+            ex.setdefault(s["id"], {}).setdefault(e["no"], [e["no"], e["lat"], e["lon"], 0])[3] |= e["flags"]
+    for v in elevs:
+        for s in targets(v):
+            mine = ex.setdefault(s["id"], {})
+            if v["no"]:
+                mine.setdefault(v["no"], [v["no"], v["lat"], v["lon"], 0])[3] |= 1
+                continue
+            near = sorted((haversine(x[1], x[2], v["lat"], v["lon"]), x[0]) for x in mine.values())
+            if near and near[0][0] <= ELEV_EXIT_MAX_M:
+                mine[near[0][1]][3] |= 1
+    n = 0
+    for sid, mine in ex.items():
+        if not mine:
+            continue
+        keyf = lambda k: (to_int(k.split("-")[0], 9999), to_int(k.split("-")[1], 0) if "-" in k else 0, k)  # noqa: E731
+        stops[sid]["ex"] = [[k, rnd(mine[k][1] * 1e6), rnd(mine[k][2] * 1e6), mine[k][3]] for k in sorted(mine, key=keyf)]
+        n += len(mine)
+    return n
+
+
 # ------------------------------------------------------------------ 모으기
 
 class Network:
@@ -385,8 +520,9 @@ class Network:
                 clean.append(seq)
         if not clean or not hw:
             return
+        first, last = norm_first_last(first or "05:00", last or "23:00")
         self.routes.append({"id": rid, "name": name, "type": kind, "color": color, "dirs": clean,
-                            "hw": hw, "first": first or "05:00", "last": last or "23:00"})
+                            "hw": hw, "first": first, "last": last})
 
 
 def bus_hw(term_wk, term_sa=0, term_su=0):
@@ -470,6 +606,29 @@ def collect_seoul_subway(f, net, log):
     log["subway_lines"] = len(by_line)
 
 
+def seoulopen_all(f, op, max_rows=10000):
+    """1000행씩 끝까지(list_total_count) 받기."""
+    rows, start = [], 1
+    while start <= max_rows:
+        resp = f.get("seoulopen", op, {"start": start, "end": start + 999})
+        got = seoulopen_rows(resp, op)
+        rows += got
+        total = to_int(((resp or {}).get(op) or {}).get("list_total_count"), 0)
+        if not got or start + 999 >= total:
+            break
+        start += 1000
+    return rows
+
+
+def collect_exits(f, log, exit_service, elev_service):
+    """→ (출구 목록, 엘리베이터 목록). 서비스 이름이 비면 건너뜀."""
+    exits = parse_exit_rows(seoulopen_all(f, exit_service), "exit") if exit_service else []
+    elevs = parse_exit_rows(seoulopen_all(f, elev_service), "elev") if elev_service else []
+    log["exit_rows"] = len(exits)
+    log["elev_rows"] = len(elevs)
+    return exits, elevs
+
+
 # ------------------------------------------------------------------ 내보내기
 
 def transfers(stops):
@@ -502,7 +661,7 @@ def transfers(stops):
     return out
 
 
-def write(net, out_dir, made, sources):
+def write(net, out_dir, made, sources, exits=(), elevs=(), holidays_path=HOLIDAYS):
     tdir = os.path.join(out_dir, "transit")
     os.makedirs(tdir, exist_ok=True)
     used = set()
@@ -519,6 +678,7 @@ def write(net, out_dir, made, sources):
         routes_out.append({"id": r["id"], "name": r["name"], "type": r["type"], "color": r["color"], "dirs": dirs,
                            "hw": r["hw"], "first": r["first"], "last": r["last"]})
     stops = {k: v for k, v in net.stops.items() if k in used}
+    n_exits = attach_exits(stops, exits, elevs)
     doc = {"v": 1, "made": made, "attr": ATTR, "routes": routes_out}
     with open(os.path.join(tdir, "routes.json"), "w", encoding="utf-8") as f:
         json.dump(doc, f, ensure_ascii=False, separators=(",", ":"))
@@ -540,6 +700,8 @@ def write(net, out_dir, made, sources):
             o.update({"a": rnd(s["lat"] * 1e6), "o": rnd(s["lon"] * 1e6), "k": s["k"], "r": sorted(serving[s["id"]])})
             if s["no"]:
                 o["no"] = s["no"]
+            if s.get("ex"):
+                o["ex"] = s["ex"]
             st.append(o)
         d = os.path.join(tdir, str(Z), str(x))
         os.makedirs(d, exist_ok=True)
@@ -548,17 +710,28 @@ def write(net, out_dir, made, sources):
         total += len(body.encode())
         with open(os.path.join(d, "%d.json" % y), "w", encoding="utf-8") as f:
             f.write(body)
+    hol_years = []
+    if holidays_path and os.path.exists(holidays_path):
+        with open(holidays_path, encoding="utf-8") as f:
+            hol = json.load(f)
+        with open(os.path.join(tdir, "holidays.json"), "w", encoding="utf-8") as f:
+            json.dump(hol, f, ensure_ascii=False, separators=(",", ":"))
+        hol_years = hol.get("years", [])
     meta = {"v": 1, "made": made, "attr": ATTR, "sources": sources, "z": Z,
             "routes": len(routes_out), "stops": len(stops), "tiles": len(tiles), "xfer": len(xf),
+            "exits": n_exits, "stations_with_exits": sum(1 for s in stops.values() if s.get("ex")),
+            "holidays_years": hol_years,
             "bytes_routes": os.path.getsize(os.path.join(tdir, "routes.json")), "bytes_tiles": total}
     with open(os.path.join(tdir, "meta.json"), "w", encoding="utf-8") as f:
         json.dump(meta, f, ensure_ascii=False, indent=1)
     return meta
 
 
-def build(out_dir, fetcher, made=None, tago_prefixes=("31",)):
+def build(out_dir, fetcher, made=None, tago_prefixes=("31",), exit_service=SEOUL_EXIT_SERVICE,
+          elev_service=SEOUL_ELEV_SERVICE, holidays_path=HOLIDAYS):
     made = made or datetime.date.today().isoformat()
     net, log, sources = Network(), {}, []
+    exits, elevs = [], []
     offline = fetcher.offline is not None
     if offline or os.environ.get("DATA_GO_KR_KEY"):
         collect_seoul_bus(fetcher, net, log)
@@ -570,12 +743,15 @@ def build(out_dir, fetcher, made=None, tago_prefixes=("31",)):
     if offline or os.environ.get("SEOUL_OPENAPI_KEY"):
         collect_seoul_subway(fetcher, net, log)
         sources.append("서울시 역사마스터 정보·지하철역 정보(서울 열린데이터광장)")
+        exits, elevs = collect_exits(fetcher, log, exit_service, elev_service)
+        if exits or elevs:
+            sources.append("서울시 지하철 출입구·엘리베이터 위치(서울 열린데이터광장)")
     else:
         print("SEOUL_OPENAPI_KEY 없음 → 지하철 건너뜀", file=sys.stderr)
     if not net.routes:
         print("노선이 하나도 없음 → 아무것도 쓰지 않음", file=sys.stderr)
         return None
-    meta = write(net, out_dir, made, sources)
+    meta = write(net, out_dir, made, sources, exits, elevs, holidays_path)
     meta["log"] = log
     meta["calls"] = fetcher.calls
     meta["errors"] = fetcher.errors[:20]
@@ -590,12 +766,18 @@ def main():
     ap.add_argument("--max-calls", type=int, default=20000)
     ap.add_argument("--tago-prefix", default="31", help="TAGO 도시코드 머리(쉼표). 31 = 경기")
     ap.add_argument("--made")
+    ap.add_argument("--exit-service", default=os.environ.get("SEOUL_EXIT_SERVICE", SEOUL_EXIT_SERVICE),
+                    help="서울 열린데이터광장 지하철 출입구 서비스 이름(빈 값 = 안 받음)")
+    ap.add_argument("--elev-service", default=os.environ.get("SEOUL_ELEV_SERVICE", SEOUL_ELEV_SERVICE),
+                    help="서울 열린데이터광장 지하철역 엘리베이터 서비스 이름(빈 값 = 안 받음)")
+    ap.add_argument("--holidays", default=HOLIDAYS)
     a = ap.parse_args()
     offline = None
     if a.offline:
         with open(a.offline, encoding="utf-8") as f:
             offline = json.load(f)
-    meta = build(a.out, Fetcher(offline, a.cache, a.max_calls), a.made, tuple(a.tago_prefix.split(",")))
+    meta = build(a.out, Fetcher(offline, a.cache, a.max_calls), a.made, tuple(a.tago_prefix.split(",")),
+                 a.exit_service, a.elev_service, a.holidays)
     print(json.dumps(meta, ensure_ascii=False, indent=1))
     return 0 if meta else 1
 

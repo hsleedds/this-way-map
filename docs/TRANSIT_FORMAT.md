@@ -1,4 +1,4 @@
-# 대중교통 조각 v1 — 자세한 형식 (기준: docs/TRANSIT_CONTRACT.md)
+# 대중교통 조각 v1.1 — 자세한 형식 (기준: docs/TRANSIT_CONTRACT.md)
 
 이 문서는 약속(TRANSIT_CONTRACT.md)을 그대로 따르고 자세한 규칙만 더한다. 기준 코드: `tools/build_transit.py`(만들기) · `tools/transit_ref.py`(경로 계산) · 시험 벡터 `tests/transit_vectors.json`.
 
@@ -7,7 +7,8 @@
 |---|---|---|
 | `transit/routes.json` | 노선 전부(방향별 정류장 id 순서·구간 초·배차·첫차/막차) | 원본 ≤ 4 MB, gzip ≤ 1 MB |
 | `transit/13/{x}/{y}.json` | z13 정류장 조각(정류장·지나는 노선·환승) | 합계 ≤ 6 MB, 조각 하나 ≤ 150 KB |
-| `transit/meta.json` | 만든 날·출처·개수·크기·받기 기록 | 작음 |
+| `transit/meta.json` | 만든 날·출처·개수·크기·받기 기록(`exits`, `holidays_years` 포함) | 작음 |
+| `transit/holidays.json` (v1.1) | 공휴일 목록 `{"v":1,"years":[2026,2027],"days":{"YYYY-MM-DD":"이름"}}` — 원본 `data/holidays_kr.json` | 작음 |
 
 - 주소: `https://hsleedds.github.io/this-way-map/transit/...` (걷는 길 조각과 같은 gh-pages). 404 = 자료 없음.
 - 모든 화면에 「출처: 공공데이터포털·서울 열린데이터광장(공공누리 1유형)」 표시(routes.json `attr`).
@@ -30,7 +31,8 @@
 - `dirs`: 버스는 회차지 기준 [가는 길, 오는 길](회차지는 양쪽에 들어감, 회차지 없으면 한 방향). TAGO는 `updowncd` 0·1. 지하철은 호선마다 [본선 정방향, 역방향] + 지선마다 [정, 역]. 순환선(2호선)은 처음 역으로 닫힘.
 - `run[i]`(초) 어림값 v1: 버스 `max(30, rnd(직선×1.3/4.5 + 15))`, 지하철 `max(60, rnd(직선/10 + 25))`.
 - `hw`(분) `[출퇴근, 그 밖]`: 서울 버스는 `term` 하나 → 둘 다 같음, 토 = rnd(×1.2)·일 = rnd(×1.3) 어림. TAGO는 평일·토·일 값(없으면 같은 어림). 지하철 v1 = 표(2호선 [3,6]/[5,7]/[6,8], 그 밖 [4,7]/[6,8]/[7,9]) — 시간표 자료를 붙이면 바꿈. `null`이나 0 = 그날 안 다님.
-- `first`/`last` "HH:MM"(첫 정류장 출발 기준). 막차가 첫차보다 작으면 다음날(+24시간).
+- `first`/`last` "HH:MM"(첫 정류장 출발 기준). v1.1: 만들 때 막차가 첫차보다 이르면 **+24시간으로 적음**
+  (원본 00:30 → `"24:30"`, 심야 23:30~04:00 → `"23:30"`/`"28:00"`). 그래서 HH는 24~29일 수 있음. 앱은 HH×3600+MM×60.
 
 ## 4. 정류장 조각 `transit/13/{x}/{y}.json`
 약속 그대로: `{"v":1,"z":13,"x","y","stops":[{id,n,ne?,a,o,k,r,no?}],"xfer":[[from,to,초]]}`
@@ -38,18 +40,36 @@
 - `xfer`는 from 정류장의 조각에 둠(양방향 따로 적음):
   - 걷기: 직선×1.3을 rnd한 m ≤ 300 → 초 = rnd(m/0.9). 정류장마다 가까운 8곳까지.
   - 지하철 같은 역: 둘 다 subway, 역 이름(괄호·끝 「역」 뺀 것) 같고 직선 600 m 안 → 240초.
-- 출구(엘리베이터 출구 먼저)는 v1에 없음. 붙일 때 정류장에 `ex:[[번호, a, o, 엘리베이터 0/1]]` 추가 예정(앱은 없으면 무시).
+- **출구 `ex`(v1.1, 지하철 정류장만, 있을 때만)**: `"ex":[["1",37575396,126988346,0],["4",…,…,1]]`
+  = [출구 번호(문자열, 예 "2-1"), 위도×1e6, 경도×1e6, flags]. flags 비트: 1 엘리베이터, 2 에스컬레이터.
+  번호 순(앞 숫자, 뒤 숫자). 같은 역 다른 호선 정류장(예 M0902·M0302)은 같은 출구 목록을 가짐.
+  - 출구 ↔ 역: 역 코드(M+코드)가 맞거나, 역 이름(norm_station) 같고 직선 400 m 안인 지하철 정류장 모두.
+  - 엘리베이터 위치 → 같은 역 출구 중 직선 40 m 안 가장 가까운 출구에 비트 1. 출구 번호가 적힌 엘리베이터는 그 번호 출구에.
+    둘 다 아니면 버림(역 안 승강장↔대합실 엘리베이터일 수 있음).
+  - `ex`가 없는 역은 역 좌표로 걷기(v1과 같음).
 
 ## 5. 경로 계산 (transit_ref.py 맨 위 규칙이 정답)
 - 조각: 출발·도착 z13 사각형 + 사방 1조각. 그 안 정류장만 타기·내리기·환승·걷기 가능.
-- 배차 기반 RAPTOR, 탄 횟수 1~3(환승 최대 2). 기다림 = 배차×30초, 출퇴근 07–09·17–19.
-- 운행: i번째 정류장에서 first+off_i ≤ t ≤ last+off_i.
+- **운행일(v1.1)**: 04:00 ~ 다음날 03:59. 입력 00:00–03:59 → 앞날 운행일의 24:00+(t0 = 초 + 86400, 00:10 → 87000).
+  `date`를 주면 운행일 날짜 = date(00–03시면 하루 전), `day = day_type(운행일 날짜)`;
+  `day_type` = holidays.json에 있으면 `su` → 일요일 `su` → 토요일 `sa` → 그 밖 `wk`. date 없이 day만 주면 그 day를 그대로 씀.
+- 배차 기반 RAPTOR, 탄 횟수 1~3(환승 최대 2). 기다림 = 배차×30초, 출퇴근 07–09·17–19(t mod 86400).
+- 운행: i번째 정류장에서 `first+off_i ≤ t ≤ last+off_i` **또는** `first+off_i ≤ t−86400 ≤ last+off_i`(새벽 03시대 첫차 노선용).
+  아무것도 못 타면 걷기만(1200 m 안) 또는 빈 목록.
+- **출구 고르기(v1.1)**: 출발 걷기(출발지 ↔ 탈 역)·도착 걷기(내린 역 ↔ 목적지)에서 역에 `ex`가 있으면 역 좌표 대신 출구 좌표.
+  출구마다 d = rnd(직선×1.3), best = 최소 d. 엘리베이터(flags&1) 출구 중 d ≤ best+150 이고 d ≤ 600 인 것이 있으면 그중
+  (d, 목록 순서) 최소, 없으면 전체 (d, 목록 순서) 최소. 걷는 m = 그 d. 환승 걷기(xfer)는 출구 안 씀.
 - 걷기: 직선×1.3, 0.9 m/s(WalkPace로 바꿀 수 있음; xfer 초도 같은 비율로), 출발·도착 각 600 m, 걷기만은 1200 m까지 후보.
 - 점수(초) = 걸린 시간 + 걷는 초×0.5 + 환승×480. 탄 횟수별 가장 좋은 것 → 적게 탄 것보다 **빨라야** 남김 → 점수 순 최대 3개.
 - 결과 `options[]`: `legs`, `rides`, `transfers`, `totalMin`/`totalSec`, `score`/`scoreSec`, `walkM`, `walkMin`, `arrive`.
-  - walk: `{"leg":"walk","to":정류장 id|"dest","m","min","s"}`(환승 걷기는 `"xfer":true`)
+  - walk: `{"leg":"walk","to":정류장 id|"dest","m","min","s"}`(환승 걷기는 `"xfer":true`).
+    출구를 쓴 걷기엔 `"exit":"4","exit_flags":1` 추가(출발 걷기 = 탈 역 출구, 도착 걷기 = 내린 역 출구).
   - ride: `{"leg":"ride","route","name","type","board","alight","board_n","alight_n","stops","wait"(분),"hw","min","s","dir_to"}`
 - 분 = rnd(초/6)/10. 세 앱은 `tests/transit_vectors.json`의 초 값(`s`, `totalSec`, `scoreSec`)까지 같아야 함.
+  v1.1 벡터: 케이스에 `date`가 있으면 그것으로(공휴일 = `transit_fixture/transit/holidays.json`), `day_type_cases`
+  (date·time → service_date·day·t0)도 맞출 것.
+- 실시간 도착: v1.1에도 없음(HS 서버 결정 전). 자리만 — ride 다리 `board`(S/T 뒤 값)·정류장 `no`로 나중에 조회,
+  결과 키 `rt`는 예약(지금 안 씀). 앱은 모르는 키를 무시.
 
 ## 6. 출처 (키는 GitHub 비밀값으로만)
 | 자료 | 주소·동작 | 키 |
@@ -58,6 +78,13 @@
 | 경기 등 버스 | 공공데이터포털 「국토교통부_(TAGO)_버스노선정보」 `apis.data.go.kr/1613000/BusRouteInfoInqireService/getCtyCodeList · getRouteNoList · getRouteInfoIem · getRouteAcctoThrghSttnList` (`_type=json`, 도시코드 31xxx) | DATA_GO_KR_KEY |
 | 지하철역 좌표 | 서울 열린데이터광장 「서울시 역사마스터 정보」 `subwayStationMaster` | SEOUL_OPENAPI_KEY |
 | 지하철 외부코드·영문 이름 | 서울 열린데이터광장 「서울시 지하철역 정보 검색(역명)」 `SearchInfoBySubwayNameService` | SEOUL_OPENAPI_KEY |
+| 지하철역 엘리베이터 위치(v1.1) | 서울 열린데이터광장 「서울시 지하철역 엘리베이터 위치정보」(공공데이터포털 15098158에도 등록). 서비스 이름 기본 `tbTraficElvtr` — **이 작업 환경에선 API에 닿지 않아 확인 못 함**, 첫 실행 meta `log.elev_rows`로 확인 | SEOUL_OPENAPI_KEY |
+| 지하철 출입구 번호·좌표(v1.1) | 서울 열린데이터광장 지하철 출입구 위치 자료 — **서비스 이름 미확인이라 기본은 안 받음**(`SEOUL_EXIT_SERVICE = ""`). 열린데이터광장 데이터셋 「Open API」 탭의 서비스 이름을 `--exit-service`(또는 환경 변수 `SEOUL_EXIT_SERVICE`, 비밀 아님)로 주면 받음 | SEOUL_OPENAPI_KEY |
+| 공휴일(v1.1) | `data/holidays_kr.json` — 관공서의 공휴일에 관한 규정(2026-04-28 개정: 노동절·제헌절, 대체공휴일 적용)·우주항공청 2027 월력요항·2026-06-03 지방선거. 해마다 다음 해를 추가 | 없음 |
+
+- 출구·엘리베이터 응답 필드는 여러 이름을 받음(`parse_exit_rows`): 역 `SBWY_STN_NM|STATION_NM|STN_NM|BLDN_NM`, 코드 `SBWY_STN_CD|STATION_CD|STN_CD`,
+  좌표 `NODE_WKT "POINT(경도 위도)"|LAT/LOT|YCRD/XCRD|LAT/LNG`, 번호 `EXIT_NO|ENTRC_NO|EXIT_NM|ENTRC_NM`(글자 속 숫자 「3번 출입구」→"3"),
+  출구 행의 `ELVTR_YN`/`ESCLTR_YN`(Y면 비트). 1000행씩 `list_total_count`까지.
 
 - 키가 없으면 그 출처를 건너뜀. 노선이 하나도 없으면 transit 폴더를 안 씀(걷는 길 조각은 그대로).
-- 호출 수(대략): 서울 버스 10 + 노선 수(약 600) · TAGO 경기 1 + 도시 31 + 노선×2(수천) · 서울 열린데이터 2. `--max-calls 9000`, 응답은 Actions 캐시(같은 달 재실행 때 이어서).
+- 호출 수(대략): 서울 버스 10 + 노선 수(약 600) · TAGO 경기 1 + 도시 31 + 노선×2(수천) · 서울 열린데이터 2 + 출구·엘리베이터 각 1~3. `--max-calls 9000`, 응답은 Actions 캐시(같은 달 재실행 때 이어서).

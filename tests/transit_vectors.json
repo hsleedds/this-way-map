@@ -1,8 +1,116 @@
 {
  "v": 1,
+ "v1_1": "12-07 21:05 — date(있으면 day 대신 운행일·공휴일 규칙, 공휴일은 transit_fixture/transit/holidays.json), 00:00–03:59 = 앞날 운행일 24:00+, 운행 = t 또는 t−86400, 출구 고르기(exit·exit_flags). day_type_cases: service_day(date, time) → [운행일, day, t0초]",
+ "day_type_cases": [
+  {
+   "date": "2026-12-11",
+   "time": "08:00",
+   "service_date": "2026-12-11",
+   "day": "wk",
+   "t0": 28800
+  },
+  {
+   "date": "2026-12-12",
+   "time": "00:10",
+   "service_date": "2026-12-11",
+   "day": "wk",
+   "t0": 87000
+  },
+  {
+   "date": "2026-12-12",
+   "time": "03:59",
+   "service_date": "2026-12-11",
+   "day": "wk",
+   "t0": 100740
+  },
+  {
+   "date": "2026-12-12",
+   "time": "04:00",
+   "service_date": "2026-12-12",
+   "day": "sa",
+   "t0": 14400
+  },
+  {
+   "date": "2026-12-14",
+   "time": "00:30",
+   "service_date": "2026-12-13",
+   "day": "su",
+   "t0": 88200
+  },
+  {
+   "date": "2026-12-25",
+   "time": "12:00",
+   "service_date": "2026-12-25",
+   "day": "su",
+   "t0": 43200
+  },
+  {
+   "date": "2026-12-26",
+   "time": "00:10",
+   "service_date": "2026-12-25",
+   "day": "su",
+   "t0": 87000
+  },
+  {
+   "date": "2026-02-16",
+   "time": "09:00",
+   "service_date": "2026-02-16",
+   "day": "su",
+   "t0": 32400
+  },
+  {
+   "date": "2026-06-03",
+   "time": "09:00",
+   "service_date": "2026-06-03",
+   "day": "su",
+   "t0": 32400
+  },
+  {
+   "date": "2026-05-01",
+   "time": "09:00",
+   "service_date": "2026-05-01",
+   "day": "su",
+   "t0": 32400
+  },
+  {
+   "date": "2026-06-06",
+   "time": "09:00",
+   "service_date": "2026-06-06",
+   "day": "su",
+   "t0": 32400
+  },
+  {
+   "date": "2026-06-08",
+   "time": "09:00",
+   "service_date": "2026-06-08",
+   "day": "wk",
+   "t0": 32400
+  },
+  {
+   "date": "2027-02-09",
+   "time": "09:00",
+   "service_date": "2027-02-09",
+   "day": "su",
+   "t0": 32400
+  },
+  {
+   "date": "2027-01-01",
+   "time": "00:30",
+   "service_date": "2026-12-31",
+   "day": "wk",
+   "t0": 88200
+  },
+  {
+   "date": "2028-03-04",
+   "time": "09:00",
+   "service_date": "2028-03-04",
+   "day": "sa",
+   "t0": 32400
+  }
+ ],
  "about": "대중교통 경로 공용 시험 벡터 — tools/transit_ref.py 결과. 세 앱은 같은 네트워크로 같은 options를 내야 함.",
  "network": "transit_fixture/transit (routes.json + 13/x/y.json, 이 파일 기준 상대 경로)",
- "compare": "options 개수·순서, 각 option의 rides·transfers·totalSec·scoreSec, legs의 leg·to·m·s·route·board·alight·stops·wait (분 값은 rnd(초/6)/10)",
+ "compare": "options 개수·순서, 각 option의 rides·transfers·totalSec·scoreSec·arrive, legs의 leg·to·m·s·route·board·alight·stops·wait·exit·exit_flags (분 값은 rnd(초/6)/10)",
  "day": "wk 평일 · sa 토 · su 일·공휴일",
  "cases": [
   {
@@ -767,6 +875,430 @@
       "walkM": 346,
       "walkMin": 6.4,
       "arrive": "12:23"
+     }
+    ]
+   }
+  },
+  {
+   "name": "after_midnight",
+   "note": "토 00:10 → 금요일 운행일 24:10, 100번(막차 00:30→24:30) 평일 배차",
+   "origin": {
+    "lat": 37.5704497,
+    "lon": 126.977
+   },
+   "dest": {
+    "lat": 37.5704497,
+    "lon": 126.9996927
+   },
+   "day": "wk",
+   "time": "00:10",
+   "pace": 0.9,
+   "date": "2026-12-12",
+   "expect": {
+    "options": [
+     {
+      "legs": [
+       {
+        "leg": "walk",
+        "to": "S101001",
+        "m": 65,
+        "min": 1.2,
+        "s": 72
+       },
+       {
+        "leg": "ride",
+        "route": "B100100001",
+        "name": "100",
+        "type": "bus",
+        "board": "S101001",
+        "alight": "S101005",
+        "board_n": "가정류장",
+        "alight_n": "동쪽끝",
+        "stops": 4,
+        "wait": 4.0,
+        "hw": 8,
+        "min": 10.6,
+        "s": 636,
+        "dir_to": "동쪽끝"
+       },
+       {
+        "leg": "walk",
+        "to": "dest",
+        "m": 65,
+        "min": 1.2,
+        "s": 72
+       }
+      ],
+      "rides": 1,
+      "transfers": 0,
+      "totalMin": 17.0,
+      "totalSec": 1020,
+      "score": 18.2,
+      "scoreSec": 1092.0,
+      "walkM": 130,
+      "walkMin": 2.4,
+      "arrive": "00:27"
+     }
+    ]
+   }
+  },
+  {
+   "name": "after_midnight_none",
+   "note": "토 01:00 → 25:00, 막차 지나 결과 없음",
+   "origin": {
+    "lat": 37.5704497,
+    "lon": 126.977
+   },
+   "dest": {
+    "lat": 37.5704497,
+    "lon": 126.9996927
+   },
+   "day": "wk",
+   "time": "01:00",
+   "pace": 0.9,
+   "date": "2026-12-12",
+   "expect": {
+    "options": []
+   }
+  },
+  {
+   "name": "holiday_daytime",
+   "note": "성탄절(금) 14:00 → su, 경기 300번 30분 배차",
+   "origin": {
+    "lat": 37.5704497,
+    "lon": 126.977
+   },
+   "dest": {
+    "lat": 37.571349,
+    "lon": 127.0184141
+   },
+   "day": "wk",
+   "time": "14:00",
+   "pace": 0.9,
+   "date": "2026-12-25",
+   "expect": {
+    "options": [
+     {
+      "legs": [
+       {
+        "leg": "walk",
+        "to": "S101001",
+        "m": 65,
+        "min": 1.2,
+        "s": 72
+       },
+       {
+        "leg": "ride",
+        "route": "B100100001",
+        "name": "100",
+        "type": "bus",
+        "board": "S101001",
+        "alight": "S101005",
+        "board_n": "가정류장",
+        "alight_n": "동쪽끝",
+        "stops": 4,
+        "wait": 5.0,
+        "hw": 10,
+        "min": 10.6,
+        "s": 636,
+        "dir_to": "동쪽끝"
+       },
+       {
+        "leg": "walk",
+        "to": "TGGB201000001",
+        "m": 234,
+        "min": 4.3,
+        "s": 260,
+        "xfer": true
+       },
+       {
+        "leg": "ride",
+        "route": "TGGB201000300",
+        "name": "300",
+        "type": "bus",
+        "board": "TGGB201000001",
+        "alight": "TGGB201000004",
+        "board_n": "경기시작",
+        "alight_n": "경기끝",
+        "stops": 3,
+        "wait": 15.0,
+        "hw": 30,
+        "min": 8.0,
+        "s": 477,
+        "dir_to": "경기끝"
+       },
+       {
+        "leg": "walk",
+        "to": "dest",
+        "m": 65,
+        "min": 1.2,
+        "s": 72
+       }
+      ],
+      "rides": 2,
+      "transfers": 1,
+      "totalMin": 45.3,
+      "totalSec": 2717,
+      "score": 56.7,
+      "scoreSec": 3399.0,
+      "walkM": 364,
+      "walkMin": 6.7,
+      "arrive": "14:45"
+     }
+    ]
+   }
+  },
+  {
+   "name": "holiday_after_midnight",
+   "note": "12-26(토) 00:10 → 성탄절 운행일 → su, 100번 10분 배차",
+   "origin": {
+    "lat": 37.5704497,
+    "lon": 126.977
+   },
+   "dest": {
+    "lat": 37.5704497,
+    "lon": 126.9996927
+   },
+   "day": "wk",
+   "time": "00:10",
+   "pace": 0.9,
+   "date": "2026-12-26",
+   "expect": {
+    "options": [
+     {
+      "legs": [
+       {
+        "leg": "walk",
+        "to": "S101001",
+        "m": 65,
+        "min": 1.2,
+        "s": 72
+       },
+       {
+        "leg": "ride",
+        "route": "B100100001",
+        "name": "100",
+        "type": "bus",
+        "board": "S101001",
+        "alight": "S101005",
+        "board_n": "가정류장",
+        "alight_n": "동쪽끝",
+        "stops": 4,
+        "wait": 5.0,
+        "hw": 10,
+        "min": 10.6,
+        "s": 636,
+        "dir_to": "동쪽끝"
+       },
+       {
+        "leg": "walk",
+        "to": "dest",
+        "m": 65,
+        "min": 1.2,
+        "s": 72
+       }
+      ],
+      "rides": 1,
+      "transfers": 0,
+      "totalMin": 18.0,
+      "totalSec": 1080,
+      "score": 19.2,
+      "scoreSec": 1152.0,
+      "walkM": 130,
+      "walkMin": 2.4,
+      "arrive": "00:28"
+     }
+    ]
+   }
+  },
+  {
+   "name": "exit_elevator",
+   "note": "9호선 가운데역 내림 → 2번(가장 가까움) 대신 엘리베이터 4번(+124 m)",
+   "origin": {
+    "lat": 37.5758456,
+    "lon": 126.9543073
+   },
+   "dest": {
+    "lat": 37.5753959,
+    "lon": 126.9878925
+   },
+   "day": "wk",
+   "time": "08:00",
+   "pace": 0.9,
+   "expect": {
+    "options": [
+     {
+      "legs": [
+       {
+        "leg": "walk",
+        "to": "M0901",
+        "m": 65,
+        "min": 1.2,
+        "s": 72
+       },
+       {
+        "leg": "ride",
+        "route": "L9호선",
+        "name": "9호선",
+        "type": "subway",
+        "board": "M0901",
+        "alight": "M0902",
+        "board_n": "서쪽역",
+        "alight_n": "가운데역",
+        "stops": 1,
+        "wait": 2.0,
+        "hw": 4,
+        "min": 5.4,
+        "s": 325,
+        "dir_to": "동쪽역"
+       },
+       {
+        "leg": "walk",
+        "to": "dest",
+        "m": 202,
+        "min": 3.7,
+        "s": 224,
+        "exit": "4",
+        "exit_flags": 1
+       }
+      ],
+      "rides": 1,
+      "transfers": 0,
+      "totalMin": 12.4,
+      "totalSec": 741,
+      "score": 14.8,
+      "scoreSec": 889.0,
+      "walkM": 267,
+      "walkMin": 4.9,
+      "arrive": "08:12"
+     }
+    ]
+   }
+  },
+  {
+   "name": "exit_nearest",
+   "note": "엘리베이터 4번이 +299 m → 가장 가까운 1번",
+   "origin": {
+    "lat": 37.5758456,
+    "lon": 126.9543073
+   },
+   "dest": {
+    "lat": 37.5768348,
+    "lon": 126.9883463
+   },
+   "day": "wk",
+   "time": "08:00",
+   "pace": 0.9,
+   "expect": {
+    "options": [
+     {
+      "legs": [
+       {
+        "leg": "walk",
+        "to": "M0901",
+        "m": 65,
+        "min": 1.2,
+        "s": 72
+       },
+       {
+        "leg": "ride",
+        "route": "L9호선",
+        "name": "9호선",
+        "type": "subway",
+        "board": "M0901",
+        "alight": "M0902",
+        "board_n": "서쪽역",
+        "alight_n": "가운데역",
+        "stops": 1,
+        "wait": 2.0,
+        "hw": 4,
+        "min": 5.4,
+        "s": 325,
+        "dir_to": "동쪽역"
+       },
+       {
+        "leg": "walk",
+        "to": "dest",
+        "m": 104,
+        "min": 1.9,
+        "s": 116,
+        "exit": "1",
+        "exit_flags": 0
+       }
+      ],
+      "rides": 1,
+      "transfers": 0,
+      "totalMin": 10.6,
+      "totalSec": 633,
+      "score": 12.1,
+      "scoreSec": 727.0,
+      "walkM": 169,
+      "walkMin": 3.1,
+      "arrive": "08:10"
+     }
+    ]
+   }
+  },
+  {
+   "name": "exit_access",
+   "note": "출발도 출구 고르기(가운데역 엘리베이터 4번으로 들어감)",
+   "origin": {
+    "lat": 37.5753959,
+    "lon": 126.9878925
+   },
+   "dest": {
+    "lat": 37.5758456,
+    "lon": 127.0223853
+   },
+   "day": "wk",
+   "time": "12:00",
+   "pace": 0.9,
+   "expect": {
+    "options": [
+     {
+      "legs": [
+       {
+        "leg": "walk",
+        "to": "M0902",
+        "m": 202,
+        "min": 3.7,
+        "s": 224,
+        "exit": "4",
+        "exit_flags": 1
+       },
+       {
+        "leg": "ride",
+        "route": "L9호선",
+        "name": "9호선",
+        "type": "subway",
+        "board": "M0902",
+        "alight": "M0903",
+        "board_n": "가운데역",
+        "alight_n": "동쪽역",
+        "stops": 1,
+        "wait": 3.5,
+        "hw": 7,
+        "min": 5.4,
+        "s": 325,
+        "dir_to": "동쪽역"
+       },
+       {
+        "leg": "walk",
+        "to": "dest",
+        "m": 65,
+        "min": 1.2,
+        "s": 72
+       }
+      ],
+      "rides": 1,
+      "transfers": 0,
+      "totalMin": 13.9,
+      "totalSec": 831,
+      "score": 16.3,
+      "scoreSec": 979.0,
+      "walkM": 267,
+      "walkMin": 4.9,
+      "arrive": "12:13"
      }
     ]
    }
