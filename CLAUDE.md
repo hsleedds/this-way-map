@@ -9,18 +9,20 @@
 - **대중교통 v1.1(12-07 21:05)**: 자정 넘어(운행일 04:00~03:59, 00–03시는 앞날 24:00+, 막차<첫차면 "24:30"처럼 +24h), 공휴일(`data/holidays_kr.json` 2026·2027 → `transit/holidays.json`, 공휴일 → su), 지하철 출구 `ex`(엘리베이터 출구 +150 m까지 우선, 걷기 다리 `exit`·`exit_flags`). 시험 26개, 벡터 18문제(v1 11개 그대로) + day_type_cases 15개. 실시간 도착은 HS 서버 결정 전이라 안 함.
 - 대중교통 키(HS가 신청 → 저장소 Settings → Secrets → Actions): `DATA_GO_KR_KEY`(공공데이터포털: 서울특별시_노선정보조회 서비스 + 국토교통부_(TAGO)_버스노선정보 활용신청), `SEOUL_OPENAPI_KEY`(서울 열린데이터광장 일반 인증키). 키 없으면 그 출처만 건너뛰고 걷는 길 조각은 그대로 올라감(continue-on-error).
 - **대중교통 첫 실데이터(12-08)**: 서울 버스 1,264개 노선·정류장 20,372(12-09 새벽 실행, 남은 노선은 다음 실행에서 캐시로 이어 받음), 지하철 24개 노선·757역(역사마스터 ROUTE → 승객 호선 MASTER_LINE_ALIAS), 정류장 12,728, 출구 0(서비스 이름 확인 필요). 시간 한도 40분·5번 연속 실패 출처 건너뜀·진행 로그.
+- **지하철 출구 목록(12-10, 가지 `exits`, 아직 실제 실행 전)**: `tools/build_exits.py`(OSM railway=subway_entrance·train_station_entrance 의 ref + 250 m 안 가장 가까운 역 name → `exits/kr.tsv`, 앱 assets/exits.tsv 와 같은 형식 `역 이름\t출구 번호\t위도\t경도`, 소수 6자리, 역→출구 번호 순), 시험 `tests/test_exits.py`(10개, 픽스처 `tests/fixture_exits.osm`). pbf는 2번 읽기(역·출구 → 역 way 노드 위치), 메모리 작음. 워크플로 Build subway exits 단계(continue-on-error).
 - 2026-12-07 첫 실행 성공(5분, 메모리 4.7GB): 길 1,853,344개 중 1,764,616개, **조각 27,485개, 817MB**(압축 전) → gh-pages 올림. Pages 켜기는 HS가 설정에서(이 작업 환경은 Pages API 막힘).
 
 ## 확정 결정과 이유
 - 공개 저장소: 무료 계정 Pages는 공개만 가능, ODbL(가공 조각 공개) 조건 충족. 비밀 키·개인정보 없음.
 - 조각 형식 **v2**(12-07 HS 「줄이는 방법을 쓰자」): `{"v":2,"z","x","y","c":[좌표 E6 차분],"s":[[i,osmId]],"w":[[kind,flags,[번호 차분]]]}`, 경계 노드만 OSM id, 나머지 id = -(10+((x<<14|y)<<20)+i), 모양 노드 1.5 m 안 제거(DP). 풀기 규칙 `decode_tile`(build_tiles.py 맨 위). 앱은 v1·v2 둘 다 읽음. 경로 규칙은 `tools/route_ref.py` 맨 위.
 - 조각 주소: https://hsleedds.github.io/this-way-map/tiles/14/{x}/{y}.json , 저작권 표시 「지도 © OpenStreetMap 기여자」 필수.
+- 출구 목록 주소: https://hsleedds.github.io/this-way-map/exits/kr.tsv (앱이 한 번 받음), 같은 「지도 © OpenStreetMap 기여자 (ODbL)」 표시.
 - 여행 앱 자체 관광지 DB는 여기에 섞지 않음(ODbL 공유 조건).
 
 ## 실행
 - 매달 3일 18:17 UTC 자동, 또는 Actions → build-tiles → Run workflow. 순서: 시험 → Geofabrik 한국 pbf 받기·md5 → 조각 → gh-pages 강제 push.
 - Pages: Settings → Pages → gh-pages / root (첫 실행 뒤 한 번).
-- 로컬 시험: `python3 tests/test_pipeline.py` · `python3 tests/test_transit.py`(통과하면 transit_vectors.json·fixture 다시 씀)
+- 로컬 시험: `python3 tests/test_pipeline.py` · `python3 tests/test_transit.py` · `python3 tests/test_exits.py`(통과하면 transit_vectors.json·fixture 다시 씀)
 
 ## 다음 할 일
 1. v2 실제 실행(12-07): 조각 27,485개 **173MB**(v1 817MB의 21%), 7분, 메모리 5.7GB. 세 앱 v1·v2 모두 읽음.
@@ -40,4 +42,4 @@
 ## 아이폰 대응
 - 해당 없음(데이터 저장소). 아이폰 앱도 같은 조각을 씀.
 
-마지막 갱신: 2026-12-08 (대중교통 첫 실데이터)
+마지막 갱신: 2026-12-10 (지하철 출구 목록, 가지 exits)

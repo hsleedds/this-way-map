@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 이쪽이에요 출구 목록 도구 시험용 손 그림 데이터 (실제 지도 아님). 원점 37.5700,126.9770, 좌표는 원점에서 (동쪽 m, 북쪽 m). -->
+<osm version="0.6" generator="hand">
+  <node id="1" lat="37.5700000" lon="126.9770000"> <!-- (0,0) m subway station node, name without 역 -->
+    <tag k="railway" v="station"/>
+    <tag k="station" v="subway"/>
+    <tag k="name" v="광화문"/>
+  </node>
+  <node id="2" lat="37.5682014" lon="126.9770000"> <!-- (0,-200) m train station (no subway tag) -->
+    <tag k="railway" v="station"/>
+    <tag k="name" v="서울역"/>
+  </node>
+  <node id="3" lat="37.5726980" lon="126.9804039"> <!-- (300,300) m station without name (ignored) -->
+    <tag k="railway" v="station"/>
+    <tag k="station" v="subway"/>
+  </node>
+  <node id="4" lat="37.5700000" lon="126.9735961"> <!-- (-300,0) m public_transport=station, no subway/railway (ignored) -->
+    <tag k="public_transport" v="station"/>
+    <tag k="name" v="버스환승센터"/>
+  </node>
+  <node id="11" lat="37.5698201" lon="126.9835809"/> <!-- (580,-20) m 시청역 platform area corner -->
+  <node id="12" lat="37.5698201" lon="126.9840347"/> <!-- (620,-20) m 시청역 platform area corner -->
+  <node id="13" lat="37.5701799" lon="126.9840347"/> <!-- (620,20) m 시청역 platform area corner -->
+  <node id="14" lat="37.5701799" lon="126.9835809"/> <!-- (580,20) m 시청역 platform area corner -->
+  <node id="101" lat="37.5702698" lon="126.9774539"> <!-- (40,30) m 광화문 2 -->
+    <tag k="railway" v="subway_entrance"/>
+    <tag k="ref" v="2"/>
+  </node>
+  <node id="102" lat="37.5702698" lon="126.9765461"> <!-- (-40,30) m 광화문 10 -->
+    <tag k="railway" v="subway_entrance"/>
+    <tag k="ref" v="10"/>
+  </node>
+  <node id="103" lat="37.5697302" lon="126.9773404"> <!-- (30,-30) m 광화문 1 (ref with spaces) -->
+    <tag k="railway" v="subway_entrance"/>
+    <tag k="ref" v=" 1 "/>
+  </node>
+  <node id="104" lat="37.5697302" lon="126.9766596"> <!-- (-30,-30) m 광화문 3A -->
+    <tag k="railway" v="subway_entrance"/>
+    <tag k="ref" v="3A"/>
+  </node>
+  <node id="105" lat="37.5700000" lon="126.9775673"> <!-- (50,0) m 광화문 1-1 -->
+    <tag k="railway" v="subway_entrance"/>
+    <tag k="ref" v="1-1"/>
+  </node>
+  <node id="106" lat="37.5703148" lon="126.9775106"> <!-- (45,35) m 광화문 2 duplicate (dropped) -->
+    <tag k="railway" v="subway_entrance"/>
+    <tag k="ref" v="2"/>
+  </node>
+  <node id="107" lat="37.5705396" lon="126.9770000"> <!-- (0,60) m empty ref (skipped) -->
+    <tag k="railway" v="subway_entrance"/>
+    <tag k="ref" v=""/>
+  </node>
+  <node id="108" lat="37.5694604" lon="126.9770000"> <!-- (0,-60) m no ref (skipped) -->
+    <tag k="railway" v="subway_entrance"/>
+  </node>
+  <node id="109" lat="37.5686510" lon="126.9770000"> <!-- (0,-150) m subway entrance: 서울역 50 m, 광화문 150 m -> subway station 광화문 -->
+    <tag k="railway" v="subway_entrance"/>
+    <tag k="ref" v="9"/>
+  </node>
+  <node id="110" lat="37.5683812" lon="126.9770000"> <!-- (0,-180) m train entrance -> 서울역 (20 m) -->
+    <tag k="railway" v="train_station_entrance"/>
+    <tag k="ref" v="1"/>
+  </node>
+  <node id="111" lat="37.5700000" lon="126.9996927"> <!-- (2000,0) m no station within 250 m (skipped) -->
+    <tag k="railway" v="subway_entrance"/>
+    <tag k="ref" v="5"/>
+  </node>
+  <node id="112" lat="37.5703597" lon="126.9838078"> <!-- (600,40) m 시청역 way centroid 40 m -->
+    <tag k="railway" v="subway_entrance"/>
+    <tag k="ref" v="4"/>
+  </node>
+  <node id="113" lat="37.5728778" lon="126.9804039"> <!-- (300,320) m only unnamed station near (skipped) -->
+    <tag k="railway" v="subway_entrance"/>
+    <tag k="ref" v="7"/>
+  </node>
+  <way id="501"> <!-- 시청 station area (public_transport=station, subway=yes), centroid (600,0) -->
+    <nd ref="11"/><nd ref="12"/><nd ref="13"/><nd ref="14"/><nd ref="11"/>
+    <tag k="public_transport" v="station"/>
+    <tag k="subway" v="yes"/>
+    <tag k="name" v="시청역"/>
+  </way>
+</osm>

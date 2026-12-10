@@ -33,6 +33,7 @@ jobs:
         run: |
           python3 tests/test_pipeline.py
           python3 tests/test_transit.py
+          python3 tests/test_exits.py
 
       - name: Download South Korea extract (Geofabrik)
         run: |
@@ -47,6 +48,14 @@ jobs:
           SRC="Geofabrik south-korea-latest.osm.pbf (downloaded $(date -u +%Y-%m-%d))"
           /usr/bin/time -v python3 tools/build_tiles.py /tmp/osm/kr.osm.pbf --out site --source "$SRC" 2> /tmp/time.txt
           grep -E "Maximum resident|Elapsed" /tmp/time.txt || true
+          echo "SRC=$SRC" >> "$GITHUB_ENV"
+
+      # 지하철 출구 목록 exits/kr.tsv (앱이 한 번 받아 씀). 실패해도 걷는 길 조각은 그대로 올라감.
+      - name: Build subway exits
+        continue-on-error: true
+        run: |
+          python3 tools/build_exits.py /tmp/osm/kr.osm.pbf --out site --source "$SRC"
+          head -6 site/exits/kr.tsv
 
       # 대중교통 조각 (docs/TRANSIT_FORMAT.md). 키가 없거나 실패해도 걷는 길 조각은 그대로 올라감.
       - name: Cache transit API responses (같은 달 다시 실행할 때 호출 아끼기)
@@ -76,6 +85,8 @@ jobs:
           <a href="https://www.openstreetmap.org/copyright">Open Database License (ODbL)</a>.</p>
           <p>대중교통 조각 <code>transit/routes.json</code>, <code>transit/13/{x}/{y}.json</code>:
           출처: 공공데이터포털·서울 열린데이터광장(공공누리 1유형).</p>
+          <p>지하철 출구 목록 <a href="exits/kr.tsv">exits/kr.tsv</a> (역 이름·출구 번호·위도·경도, 탭 구분):
+          지도 © OpenStreetMap 기여자 (ODbL).</p>
           HTML
 
       - name: Publish to gh-pages (orphan, force push)
@@ -108,6 +119,14 @@ jobs:
             cat site/tiles/meta.json
             echo ""
             echo '```'
+            echo "## 지하철 출구"
+            echo ""
+            if [ -f site/exits/kr.tsv ]; then
+              echo "출구 $(grep -vc '^#' site/exits/kr.tsv)개, $(numfmt --to=iec $(stat -c%s site/exits/kr.tsv))"
+            else
+              echo "(없음 — Build subway exits 단계 확인)"
+            fi
+            echo ""
             echo "## 대중교통 조각"
             echo '```json'
             cat site/transit/meta.json 2>/dev/null || echo '(없음 — 키 확인)'
