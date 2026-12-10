@@ -1,0 +1,123 @@
+{
+ "/getFstExit?pageNo=1&numOfRows=1000": {
+  "_http": 404
+ },
+ "/getFastExit?pageNo=1&numOfRows=1000": {
+  "response": {
+   "header": {
+    "resultCode": "00",
+    "resultMsg": "NORMAL SERVICE."
+   },
+   "body": {
+    "items": {
+     "item": [
+      {
+       "lineNm": "3호선",
+       "stnNm": "압구정",
+       "upbdnbSe": "오금 방면",
+       "plfmCmgFac": "엘리베이터",
+       "qckgffVhclDoorNo": "4-2",
+       "exitNo": "3번 출구"
+      },
+      {
+       "lineNm": "03호선",
+       "stnNm": "압구정역",
+       "upbdnbSe": "오금방면",
+       "plfmCmgFac": "엘리베이터",
+       "qckgffVhclDoorNo": "4-2",
+       "exitNo": "3"
+      },
+      {
+       "lineNm": "3호선",
+       "stnNm": "압구정",
+       "upbdnbSe": "오금 방면",
+       "plfmCmgFac": "계단",
+       "qckgffVhclDoorNo": "2-1, 8-4",
+       "exitNo": ""
+      },
+      {
+       "lineNm": "2",
+       "stnNm": "강남",
+       "upbdnbSe": "내선",
+       "plfmCmgFac": "에스컬레이터",
+       "qckgffVhclDoorNo": "7-3",
+       "exitNo": "11"
+      },
+      {
+       "lineNm": "7호선",
+       "stnNm": "건대입구(세종대)",
+       "upbdnbSe": "장암행",
+       "plfmCmgFac": "EV",
+       "qckgffVhclDoorNo": "1-1"
+      },
+      {
+       "lineNm": "4호선",
+       "stnNm": "사당",
+       "upbdnbSe": "당고개",
+       "plfmCmgFac": "무빙워크",
+       "qckgffVhclDoorNo": "5-2"
+      },
+      {
+       "lineNm": "4호선",
+       "stnNm": "사당",
+       "upbdnbSe": "당고개",
+       "plfmCmgFac": "계단",
+       "qckgffVhclDoorNo": "가-나"
+      },
+      {
+       "lineNm": "",
+       "stnNm": "교대",
+       "upbdnbSe": "오금",
+       "plfmCmgFac": "계단",
+       "qckgffVhclDoorNo": "3-3"
+      },
+      {
+       "lineNm": "5호선",
+       "stnNm": "왕십리",
+       "upbdnbSe": "상행",
+       "plfmCmgFac": "계단",
+       "qckgffVhclDoorNo": "25-1"
+      }
+     ]
+    },
+    "numOfRows": 1000,
+    "pageNo": 1,
+    "totalCount": 1011
+   }
+  }
+ },
+ "/getFastExit?pageNo=2&numOfRows=1000": {
+  "response": {
+   "header": {
+    "resultCode": "00",
+    "resultMsg": "NORMAL SERVICE."
+   },
+   "body": {
+    "items": {
+     "item": [
+      {
+       "호선": "6호선",
+       "역명": "합정역",
+       "방면": "봉화산 방면",
+       "계단": "3-2",
+       "에스컬레이터": "6-1",
+       "엘리베이터": "",
+       "출구": "7"
+      },
+      {
+       "호선": "1호선",
+       "역명": "서울역",
+       "진행방향": "하행",
+       "시설": "엘리베이터",
+       "칸": "9",
+       "문": "4"
+      }
+     ]
+    },
+    "numOfRows": 1000,
+    "pageNo": 2,
+    "totalCount": 1011
+   }
+  }
+ }
+}

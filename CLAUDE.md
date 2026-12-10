@@ -11,6 +11,7 @@
 - **대중교통 첫 실데이터(12-08)**: 서울 버스 1,264개 노선·정류장 20,372(12-09 새벽 실행, 남은 노선은 다음 실행에서 캐시로 이어 받음), 지하철 24개 노선·757역(역사마스터 ROUTE → 승객 호선 MASTER_LINE_ALIAS), 정류장 12,728, 출구 0(서비스 이름 확인 필요). 시간 한도 40분·5번 연속 실패 출처 건너뜀·진행 로그.
 - **지하철 출구 목록(12-10, 가지 `exits`, 아직 실제 실행 전)**: `tools/build_exits.py`(OSM railway=subway_entrance·train_station_entrance 의 ref + 250 m 안 가장 가까운 역 name → `exits/kr.tsv`, 앱 assets/exits.tsv 와 같은 형식 `역 이름\t출구 번호\t위도\t경도`, 소수 6자리, 역→출구 번호 순), 시험 `tests/test_exits.py`(10개, 픽스처 `tests/fixture_exits.osm`). pbf는 2번 읽기(역·출구 → 역 way 노드 위치), 메모리 작음. 워크플로 Build subway exits 단계(continue-on-error).
 - **지하철 빠른 환승(12-10, 가지 `fastxfer`, 아직 실제 실행 전)**: HS 「몇 번째 문에 서는 게 환승이 빠른지」 → `tools/build_fastxfer.py`(국토교통부_철도역 빠른 환승 정보 15151816 odcloud API → `transit/fastxfer.json` `{"v":1,"src","rows":[{l,s,to,x,car,door}]}`), 시험 `tests/test_fastxfer.py`(7개, 픽스처 `tests/transit_fixture/fastxfer_raw.json`). 워크플로 Build subway fast transfer 단계(continue-on-error). 형식 TRANSIT_FORMAT.md 7장. **HS 할 일: 공공데이터포털에서 같은 계정으로 15151816 OpenAPI 활용신청**(안 하면 한 줄 남기고 건너뜀).
+- **지하철 빠른 하차(12-10, 아직 실제 실행 전)**: 내릴 역에서 계단·에스컬레이터·엘리베이터에 가까운 칸·문 → `tools/build_fastexit.py`(서울교통공사_빠른하차정보 15143840, `apis.data.go.kr/B553766/inout` — 오퍼레이션·열 이름 미확인이라 여러 개 시도, 로그에 맞은 오퍼레이션·첫 행 열 이름) → `transit/fastexit.json` `{"v":1,"src","rows":[{l,s,d,car,door,f(L/E/S),x}]}`, 시험 `tests/test_fastexit.py`(7개). 워크플로 Build subway fast exit 단계(continue-on-error). 형식 TRANSIT_FORMAT.md 8장. **HS 할 일: 공공데이터포털에서 같은 계정으로 15143840 활용신청**(안 하면 「15143840 활용신청 필요」 한 줄 남기고 건너뜀). 첫 실행 로그 보고 OPS·COL_* 맞추기.
 - 2026-12-07 첫 실행 성공(5분, 메모리 4.7GB): 길 1,853,344개 중 1,764,616개, **조각 27,485개, 817MB**(압축 전) → gh-pages 올림. Pages 켜기는 HS가 설정에서(이 작업 환경은 Pages API 막힘).
 
 ## 확정 결정과 이유
@@ -23,7 +24,7 @@
 ## 실행
 - 매달 3일 18:17 UTC 자동, 또는 Actions → build-tiles → Run workflow. 순서: 시험 → Geofabrik 한국 pbf 받기·md5 → 조각 → gh-pages 강제 push.
 - Pages: Settings → Pages → gh-pages / root (첫 실행 뒤 한 번).
-- 로컬 시험: `python3 tests/test_pipeline.py` · `python3 tests/test_transit.py` · `python3 tests/test_exits.py` · `python3 tests/test_fastxfer.py`(통과하면 transit_vectors.json·fixture 다시 씀)
+- 로컬 시험: `python3 tests/test_pipeline.py` · `python3 tests/test_transit.py` · `python3 tests/test_exits.py` · `python3 tests/test_fastxfer.py` · `python3 tests/test_fastexit.py`(통과하면 transit_vectors.json·fixture 다시 씀)
 
 ## 다음 할 일
 1. v2 실제 실행(12-07): 조각 27,485개 **173MB**(v1 817MB의 21%), 7분, 메모리 5.7GB. 세 앱 v1·v2 모두 읽음.
@@ -43,4 +44,4 @@
 ## 아이폰 대응
 - 해당 없음(데이터 저장소). 아이폰 앱도 같은 조각을 씀.
 
-마지막 갱신: 2026-12-10 (지하철 빠른 환승, 가지 fastxfer)
+마지막 갱신: 2026-12-10 (지하철 빠른 하차 fastexit)

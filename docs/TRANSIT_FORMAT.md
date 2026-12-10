@@ -9,6 +9,7 @@
 | `transit/13/{x}/{y}.json` | z13 정류장 조각(정류장·지나는 노선·환승) | 합계 ≤ 6 MB, 조각 하나 ≤ 150 KB |
 | `transit/meta.json` | 만든 날·출처·개수·크기·받기 기록(`exits`, `holidays_years` 포함) | 작음 |
 | `transit/fastxfer.json` (12-10) | 지하철 빠른 환승(몇 번째 칸·몇 번 문) — 7장 | 작음(약 1천 행) |
+| `transit/fastexit.json` (12-10) | 지하철 빠른 하차(내릴 역 계단·에스컬레이터·엘리베이터에 가까운 칸·문) — 8장 | 작음 |
 | `transit/holidays.json` (v1.1) | 공휴일 목록 `{"v":1,"years":[2026,2027],"days":{"YYYY-MM-DD":"이름"}}` — 원본 `data/holidays_kr.json` | 작음 |
 
 - 주소: `https://hsleedds.github.io/this-way-map/transit/...` (걷는 길 조각과 같은 gh-pages). 404 = 자료 없음.
@@ -114,3 +115,29 @@
   호출 한도 10번(보통 2번), 응답은 transit 캐시 폴더에 `fastxfer-<sha1>.json`.
 - 만들기 `tools/build_fastxfer.py`, 시험 `tests/test_fastxfer.py`(픽스처 `tests/transit_fixture/fastxfer_raw.json`).
 - 주의: 환승이후역명·환승기점역명(갈아탄 노선의 방향)은 v1에 넣지 않음 → 갈아탄 노선 방향에 따라 칸이 다르면 처음 행만 남음. 실제 자료를 보고 필요하면 v2에 `xto`를 더함(관리자 창 약속 먼저).
+
+## 8. 지하철 빠른 하차 `transit/fastexit.json` (12-10)
+```json
+{"v":1,"src":"서울교통공사_빠른하차정보(공공데이터포털)",
+ "rows":[{"l":"3호선","s":"압구정","d":"오금","car":4,"door":2,"f":"L","x":"3"}]}
+```
+- 뜻: `l` 노선을 `d` 방면으로 타고 가다 `s` 역에서 내릴 때, `car`번째 칸 `door`번 문으로 내리면 `f` 시설이 가깝다(`x` = 그 시설로 이어지는 출구 번호, 모르면 "").
+- `f`: `L` 엘리베이터(승강기·EV) · `E` 에스컬레이터(ES) · `S` 계단. 다른 시설(무빙워크 등)은 뺌(기록 `fac_unknown`에 앞 5개).
+- `l` = 7장과 같은 `fx_line` 규칙(routes.json 지하철 `name`). `s` = `norm_station`(괄호·끝 「역」 뺌).
+  `d` = 받은 방면에서 끝 「방면/방향/행」·「역」을 뺀 역 이름, 또는 받은 그대로 「상행/하행/내선/외선/상선/하선」, 없으면 "".
+  `x` = 글자 속 첫 「숫자(-숫자)」(「3번 출구」→"3", 「3-1」 그대로).
+- 칸·문: 「4-2」 한 칸(여럿이면 「2-1, 8-4」 → 행 둘), 「4번째 칸 2번 문」, 또는 칸·문 열 따로(앞 숫자). 칸 1~20·문 1~10만.
+  행 모양 두 가지: ① 시설 종류 열 + 칸문 열 ② 시설별 열(「계단」:"3-2", 「엘리베이터」:"7-1" …).
+- 정렬 (l, s, d, f, car, door, x), 같은 행은 하나만. 노선·역 이름이 비거나 읽을 칸문이 없으면 뺌.
+- 앱 쓰는 법: 마지막(또는 갈아타기 전) 지하철 ride 다리의 (`name`, 내릴 역, `dir_to`)로 찾음. `d`가 역 이름이면 `dir_to`와, 상행/하행·내선/외선이면 노선 방향으로 맞춤.
+  어르신 기본은 `L` 우선 → 없으면 `E` → `S`. 「4번째 칸 2번 문으로 내리시면 엘리베이터가 가깝습니다」. 없으면 말하지 않음, 파일이 없으면(404) 그 안내만 빠짐.
+  같은 역에서 다른 노선으로 갈아타면 7장(빠른 환승)이 먼저.
+- 출처: 공공데이터포털 「서울교통공사_빠른하차정보」(15143840). 기본 주소 `https://apis.data.go.kr/B553766/inout` —
+  **오퍼레이션 이름·응답 열 이름 미확인**(이 작업 환경에선 공공데이터포털에 닿지 않음). `/getFstExit` → `/getFastExit` → `/getFstExitInfo` →
+  `/getFastExitInfo` → `/getQckgffInfo` → 기본 주소 그대로 순서로 시도, 행이 나온 첫 것을 씀. `?serviceKey=&pageNo=N&numOfRows=1000&dataType=JSON&_type=json`.
+  응답 안 첫 「사전들의 목록」(response.body.items.item · data · row …)을 행으로, `totalCount`까지 쪽 넘김.
+  열 이름은 여러 개를 받음(`build_fastexit.py` `COL_*`: 호선/lineNm · 역명/stnNm · 방면/진행방향/upbdnbSe · 빠른하차/qckgffVhclDoorNo · 칸/문 · 시설/plfmCmgFac/fcltNm · 출구/exitNo).
+  **첫 실행 로그의 「오퍼레이션 … → n행」·「첫 행 열 이름」을 보고 OPS·COL_* 를 맞출 것.**
+  키 `DATA_GO_KR_KEY` — **이 데이터셋 활용신청이 따로 필요**. 인증·미신청 오류(HTTP 401/403, `SERVICE_KEY_IS_NOT_REGISTERED…`, 결과 코드 20·30~33)면 「15143840 활용신청 필요」 한 줄 남기고 건너뜀.
+  호출 한도 20번, 응답은 transit 캐시 폴더에 `fastexit-<sha1>.json`(키 값은 이름·기록에 안 넣음).
+- 만들기 `tools/build_fastexit.py`, 시험 `tests/test_fastexit.py`(7개, 픽스처 `tests/transit_fixture/fastexit_raw.json`).

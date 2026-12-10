@@ -35,6 +35,7 @@ jobs:
           python3 tests/test_transit.py
           python3 tests/test_exits.py
           python3 tests/test_fastxfer.py
+          python3 tests/test_fastexit.py
 
       - name: Download South Korea extract (Geofabrik)
         run: |
@@ -84,6 +85,14 @@ jobs:
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
         run: python3 tools/build_fastxfer.py --out site --cache /tmp/transit_raw --max-calls 10
 
+      # 지하철 빠른 하차(내릴 역 계단·에스컬레이터·엘리베이터에 가까운 칸·문) transit/fastexit.json — 서울교통공사 15143840 활용신청 필요.
+      # 오퍼레이션 이름 미확인 → 여러 개 시도하고 맞는 이름·첫 행 열 이름을 로그에 남김. 키가 없거나 미신청이면 한 줄 남기고 건너뜀.
+      - name: Build subway fast exit
+        continue-on-error: true
+        env:
+          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+        run: python3 tools/build_fastexit.py --out site --cache /tmp/transit_raw --max-calls 20
+
       - name: Prepare site
         run: |
           touch site/.nojekyll   # Jekyll 처리 끄기 (파일이 많아서)
@@ -95,6 +104,7 @@ jobs:
           <p>대중교통 조각 <code>transit/routes.json</code>, <code>transit/13/{x}/{y}.json</code>:
           출처: 공공데이터포털·서울 열린데이터광장(공공누리 1유형).</p>
           <p>지하철 빠른 환승 <code>transit/fastxfer.json</code>: 출처 국토교통부_철도역 빠른 환승 정보(공공데이터포털).</p>
+          <p>지하철 빠른 하차 <code>transit/fastexit.json</code>: 출처 서울교통공사_빠른하차정보(공공데이터포털).</p>
           <p>지하철 출구 목록 <a href="exits/kr.tsv">exits/kr.tsv</a> (역 이름·출구 번호·위도·경도, 탭 구분):
           지도 © OpenStreetMap 기여자 (ODbL).</p>
           HTML
