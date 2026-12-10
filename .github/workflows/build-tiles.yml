@@ -34,6 +34,7 @@ jobs:
           python3 tests/test_pipeline.py
           python3 tests/test_transit.py
           python3 tests/test_exits.py
+          python3 tests/test_fastxfer.py
 
       - name: Download South Korea extract (Geofabrik)
         run: |
@@ -75,6 +76,14 @@ jobs:
           find /tmp/transit_raw -name '*.json' -mtime +20 -delete 2>/dev/null || true
           python3 tools/build_transit.py --out site --cache /tmp/transit_raw --max-calls 9000
 
+      # 지하철 빠른 환승(몇 번째 칸·몇 번 문) transit/fastxfer.json — 국토교통부 15151816 OpenAPI 활용신청 필요.
+      # 키가 없거나 미신청이면 한 줄 남기고 건너뜀. 실패해도 나머지는 그대로 올라감.
+      - name: Build subway fast transfer
+        continue-on-error: true
+        env:
+          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+        run: python3 tools/build_fastxfer.py --out site --cache /tmp/transit_raw --max-calls 10
+
       - name: Prepare site
         run: |
           touch site/.nojekyll   # Jekyll 처리 끄기 (파일이 많아서)
@@ -85,6 +94,7 @@ jobs:
           <a href="https://www.openstreetmap.org/copyright">Open Database License (ODbL)</a>.</p>
           <p>대중교통 조각 <code>transit/routes.json</code>, <code>transit/13/{x}/{y}.json</code>:
           출처: 공공데이터포털·서울 열린데이터광장(공공누리 1유형).</p>
+          <p>지하철 빠른 환승 <code>transit/fastxfer.json</code>: 출처 국토교통부_철도역 빠른 환승 정보(공공데이터포털).</p>
           <p>지하철 출구 목록 <a href="exits/kr.tsv">exits/kr.tsv</a> (역 이름·출구 번호·위도·경도, 탭 구분):
           지도 © OpenStreetMap 기여자 (ODbL).</p>
           HTML
@@ -132,4 +142,11 @@ jobs:
             cat site/transit/meta.json 2>/dev/null || echo '(없음 — 키 확인)'
             echo ""
             echo '```'
+            echo "## 지하철 빠른 환승"
+            echo ""
+            if [ -f site/transit/fastxfer.json ]; then
+              echo "transit/fastxfer.json $(python3 -c "import json;print(len(json.load(open('site/transit/fastxfer.json'))['rows']))")행, $(numfmt --to=iec $(stat -c%s site/transit/fastxfer.json))"
+            else
+              echo "(없음 — DATA_GO_KR_KEY·15151816 활용신청 확인)"
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
