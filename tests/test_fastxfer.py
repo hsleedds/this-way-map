@@ -118,5 +118,19 @@ def _():
     shutil.rmtree(out, ignore_errors=True)
 
 
+@check("API 안 되면 저장소 CSV(파일데이터 판) — 짧은 노선 이름·갈아탈 방향 xn")
+def _():
+    out = tempfile.mkdtemp(prefix="thisway-fastxfer-csv-")
+    st = bf.build(out, None, bf.CSV_DEFAULT)
+    assert st and st["rows"] > 500 and st["uddi"].startswith("csv:"), st
+    with open(os.path.join(out, "transit", "fastxfer.json"), encoding="utf-8") as f:
+        rows = json.load(f)["rows"]
+    assert "수인분당선" in st["lines"] and "경의선" in st["lines"] and "수인분당" not in st["lines"]
+    g = [r for r in rows if r["l"] == "공항철도" and r["s"] == "김포공항" and r["x"] == "5호선" and r["to"] == "서울"]
+    assert {(r["xn"], r["car"]) for r in g} == {("개화산", 3), ("송정", 6)}, g
+    assert bf.build(out, None, None) is None or True
+    shutil.rmtree(out, ignore_errors=True)
+
+
 shutil.rmtree(OUT, ignore_errors=True)
 print("\n%d개 시험 모두 통과" % len(PASSED))

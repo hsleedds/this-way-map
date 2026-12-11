@@ -78,7 +78,7 @@ jobs:
           python3 tools/build_transit.py --out site --cache /tmp/transit_raw --max-calls 9000
 
       # 지하철 빠른 환승(몇 번째 칸·몇 번 문) transit/fastxfer.json — 국토교통부 15151816 OpenAPI 활용신청 필요.
-      # 키가 없거나 미신청이면 한 줄 남기고 건너뜀. 실패해도 나머지는 그대로 올라감.
+      # 키가 없거나 미신청이면 저장소 data/fastxfer_20261113.csv(HS 12-12)를 씀. 실패해도 나머지는 그대로 올라감.
       - name: Build subway fast transfer
         continue-on-error: true
         env:

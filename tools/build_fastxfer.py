@@ -12,6 +12,8 @@
 
 출력: <out>/transit/fastxfer.json
   {"v":1,"src":"…","rows":[{"l":"2호선","s":"강남","to":"성수","x":"신분당선","car":3,"door":2}, …]}
+  "xn"(있으면) = 갈아탄 뒤 첫 역 — 갈아탈 노선 방향마다 칸·문이 다를 때 고름.
+  API가 안 되면(키 없음·활용신청 안 됨) 저장소 data/fastxfer_20261113.csv(파일데이터 판, HS 12-12)를 씀.
   l·x = build_transit.py 지하철 노선 이름과 같은 규칙(norm_line + MASTER_LINE_ALIAS), s·to = norm_station(괄호·끝 「역」 뺌).
   읽을 수 없는 행은 건너뜀, (l, s, to, x) 같으면 처음 것만.
 
@@ -20,6 +22,7 @@
   python3 tools/build_fastxfer.py --out /tmp/t --offline tests/transit_fixture/fastxfer_raw.json
 """
 import argparse
+import csv
 import hashlib
 import json
 import os
@@ -45,6 +48,7 @@ COL_LINE = ("노선명", "노선", "호선", "LN_NM")
 COL_STN = ("역명", "환승역", "환승역명", "STIN_NM")
 COL_TO = ("종착역명", "종착역", "진행방향", "방향", "TMN_PRPR_STIN_CD")
 COL_X = ("환승선명", "환승선", "환승노선", "환승노선명", "환승호선", "CHTN_LN_CD")
+COL_XN = ("환승이후역명", "환승후역명")
 COL_XOPR = ("환승철도운영기관명", "환승철도운영기관")
 COL_CAR = ("차량순서", "칸", "칸번호", "차량번호", "CAR_ORDR")
 COL_DOOR = ("차량출입문번호", "출입문번호", "문", "문번호", "출입문", "CAR_ETRC_NO")
@@ -81,12 +85,18 @@ def fx_line(name, operator=""):
         if s.startswith(pre):
             s = s[len(pre):].strip()
     s = s.replace(" ", "")
+    s = CSV_LINE.get(s, s)
     if s.isdigit():
         s += "호선"
     s = norm_line(s)
     if "인천" in str(operator or "") and re.fullmatch(r"[12]호선", s):
         s = "인천" + s
     return MASTER_LINE_ALIAS.get(s, s)
+
+
+# 파일데이터 CSV(20261113판)의 짧은 노선 이름 → routes.json 이름
+CSV_LINE = {"경강": "경강선", "경춘": "경춘선", "경의중앙": "경의선", "수인분당": "수인분당선",
+            "우이신설": "우이신설경전철", "용인에버라인": "용인경전철", "동해": "동해선", "자기부상": "인천공항자기부상"}
 
 
 def capital(operator):
@@ -116,12 +126,16 @@ def parse_rows(items):
                 or not 1 <= car <= 20 or not 1 <= door <= 10:
             st["bad"] += 1
             continue
-        k = (l, s, to, x)
+        xn = norm_station(_first(r, COL_XN))
+        k = (l, s, to, x, xn)
         if k in seen:
             st["dup"] += 1
             continue
         seen.add(k)
-        out.append({"l": l, "s": s, "to": to, "x": x, "car": car, "door": door})
+        row = {"l": l, "s": s, "to": to, "x": x, "car": car, "door": door}
+        if xn:
+            row["xn"] = xn   # 갈아탄 뒤 첫 역(갈아탈 노선의 방향) — 같은 (l,s,to,x)라도 방향마다 칸이 다름
+        out.append(row)
     st["rows"] = len(out)
     return out, st
 
@@ -217,12 +231,35 @@ def fetch_all(pager, uddis=UDDIS):
     return [], None
 
 
-def build(out_dir, pager):
-    try:
-        items, used = fetch_all(pager)
-    except AuthError as e:
-        print("fastxfer: 인증 오류·활용신청 안 됨(15151816 OpenAPI) → 건너뜀 (%s)" % e, flush=True)
-        return None
+CSV_DEFAULT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "fastxfer_20261113.csv")
+
+
+def read_csv(path):
+    """공공데이터포털 파일데이터 CSV(UTF-8 또는 CP949) → dict 행들. 숫자 열은 문자열 그대로(lead_int가 읽음)."""
+    with open(path, "rb") as f:
+        raw = f.read()
+    for enc in ("utf-8-sig", "cp949"):
+        try:
+            text = raw.decode(enc)
+            break
+        except UnicodeDecodeError:
+            continue
+    else:
+        raise ValueError("CSV 글자 코드")
+    return list(csv.DictReader(text.splitlines()))
+
+
+def build(out_dir, pager, csv_path=None):
+    """API(최신)를 먼저, 키가 없거나 인증 오류·빈 응답이면 저장소 안 CSV(파일데이터 판)로."""
+    items, used = [], None
+    if pager is not None:
+        try:
+            items, used = fetch_all(pager)
+        except AuthError as e:
+            print("fastxfer: 인증 오류·활용신청 안 됨(15151816 OpenAPI) (%s)" % e, flush=True)
+    if not items and csv_path and os.path.exists(csv_path):
+        items, used = read_csv(csv_path), "csv:" + os.path.basename(csv_path)
+        print("fastxfer: 저장소 CSV 사용 %s (%d행)" % (used, len(items)), flush=True)
     if not items:
         print("fastxfer: 받은 행 없음 → 건너뜀", flush=True)
         return None
@@ -234,7 +271,7 @@ def build(out_dir, pager):
     os.makedirs(tdir, exist_ok=True)
     with open(os.path.join(tdir, "fastxfer.json"), "w", encoding="utf-8") as f:
         json.dump({"v": 1, "src": SRC, "rows": rows}, f, ensure_ascii=False, separators=(",", ":"))
-    st.update({"uddi": used, "calls": pager.calls, "lines": sorted({r["l"] for r in rows} | {r["x"] for r in rows})})
+    st.update({"uddi": used, "calls": pager.calls if pager else 0, "lines": sorted({r["l"] for r in rows} | {r["x"] for r in rows})})
     # 진단: 받은 첫 행의 열 이름(값 없음)
     st["cols"] = sorted(items[0].keys()) if isinstance(items[0], dict) else []
     return st
@@ -246,16 +283,17 @@ def main():
     ap.add_argument("--offline", help="fastxfer_raw.json('<uddi>?page=N&perPage=1000' → 응답) — 시험용")
     ap.add_argument("--cache", help="받은 응답 저장 폴더")
     ap.add_argument("--max-calls", type=int, default=MAX_CALLS)
+    ap.add_argument("--csv", default=CSV_DEFAULT, help="API가 안 될 때 쓸 파일데이터 CSV (빈 값이면 안 씀)")
     a = ap.parse_args()
     offline = None
     if a.offline:
         with open(a.offline, encoding="utf-8") as f:
             offline = json.load(f)
     key = os.environ.get("DATA_GO_KR_KEY")
-    if offline is None and not key:
-        print("fastxfer: DATA_GO_KR_KEY 없음 → 건너뜀", flush=True)
-        return 0
-    st = build(a.out, Pager(offline, a.cache, a.max_calls, key))
+    pager = Pager(offline, a.cache, a.max_calls, key) if (offline is not None or key) else None
+    if pager is None:
+        print("fastxfer: DATA_GO_KR_KEY 없음 → CSV만", flush=True)
+    st = build(a.out, pager, a.csv or None)
     if st:
         print("fastxfer:", json.dumps(st, ensure_ascii=False), flush=True)
     return 0
