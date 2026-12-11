@@ -1,8 +1,5 @@
 {
  "/getFstExit?pageNo=1&numOfRows=1000": {
-  "_http": 404
- },
- "/getFastExit?pageNo=1&numOfRows=1000": {
   "response": {
    "header": {
     "resultCode": "00",
@@ -86,7 +83,7 @@
    }
   }
  },
- "/getFastExit?pageNo=2&numOfRows=1000": {
+ "/getFstExit?pageNo=2&numOfRows=1000": {
   "response": {
    "header": {
     "resultCode": "00",

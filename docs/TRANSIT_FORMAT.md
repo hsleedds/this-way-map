@@ -10,6 +10,7 @@
 | `transit/meta.json` | 만든 날·출처·개수·크기·받기 기록(`exits`, `holidays_years` 포함) | 작음 |
 | `transit/fastxfer.json` (12-10) | 지하철 빠른 환승(몇 번째 칸·몇 번 문) — 7장 | 작음(약 1천 행) |
 | `transit/fastexit.json` (12-10) | 지하철 빠른 하차(내릴 역 계단·에스컬레이터·엘리베이터에 가까운 칸·문) — 8장 | 작음 |
+| `access/seoul.json` (12-12) | 서울 걷기 접근성(엘리베이터·리프트·횡단보도·육교·지하보도·쉼터·역 편의시설) — 9장, 기록 `access/meta.json` | 약 1~2 MB(횡단보도가 대부분) |
 | `transit/holidays.json` (v1.1) | 공휴일 목록 `{"v":1,"years":[2026,2027],"days":{"YYYY-MM-DD":"이름"}}` — 원본 `data/holidays_kr.json` | 작음 |
 
 - 주소: `https://hsleedds.github.io/this-way-map/transit/...` (걷는 길 조각과 같은 gh-pages). 404 = 자료 없음.
@@ -134,12 +135,58 @@
 - 앱 쓰는 법: 마지막(또는 갈아타기 전) 지하철 ride 다리의 (`name`, 내릴 역, `dir_to`)로 찾음. `d`가 역 이름이면 `dir_to`와, 상행/하행·내선/외선이면 노선 방향으로 맞춤.
   어르신 기본은 `L` 우선 → 없으면 `E` → `S`. 「4번째 칸 2번 문으로 내리시면 엘리베이터가 가깝습니다」. 없으면 말하지 않음, 파일이 없으면(404) 그 안내만 빠짐.
   같은 역에서 다른 노선으로 갈아타면 7장(빠른 환승)이 먼저.
-- 출처: 공공데이터포털 「서울교통공사_빠른하차정보」(15143840). 기본 주소 `https://apis.data.go.kr/B553766/inout` —
-  **오퍼레이션 이름·응답 열 이름 미확인**(이 작업 환경에선 공공데이터포털에 닿지 않음). `/getFstExit` → `/getFastExit` → `/getFstExitInfo` →
-  `/getFastExitInfo` → `/getQckgffInfo` → 기본 주소 그대로 순서로 시도, 행이 나온 첫 것을 씀. `?serviceKey=&pageNo=N&numOfRows=1000&dataType=JSON&_type=json`.
+- 출처: 공공데이터포털 「서울교통공사_빠른하차정보」(15143840). 주소 `https://apis.data.go.kr/B553766/inout/getFstExit`
+  (12-12 오퍼레이션 확인, `OPS = ("/getFstExit",)`). **응답 열 이름은 아직 미확인.** `?serviceKey=&pageNo=N&numOfRows=1000&dataType=JSON&_type=json`.
   응답 안 첫 「사전들의 목록」(response.body.items.item · data · row …)을 행으로, `totalCount`까지 쪽 넘김.
   열 이름은 여러 개를 받음(`build_fastexit.py` `COL_*`: 호선/lineNm · 역명/stnNm · 방면/진행방향/upbdnbSe · 빠른하차/qckgffVhclDoorNo · 칸/문 · 시설/plfmCmgFac/fcltNm · 출구/exitNo).
-  **첫 실행 로그의 「오퍼레이션 … → n행」·「첫 행 열 이름」을 보고 OPS·COL_* 를 맞출 것.**
+  **첫 실행 로그의 「첫 행 열 이름」을 보고 COL_* 를 맞출 것.**
   키 `DATA_GO_KR_KEY` — **이 데이터셋 활용신청이 따로 필요**. 인증·미신청 오류(HTTP 401/403, `SERVICE_KEY_IS_NOT_REGISTERED…`, 결과 코드 20·30~33)면 「15143840 활용신청 필요」 한 줄 남기고 건너뜀.
   호출 한도 20번, 응답은 transit 캐시 폴더에 `fastexit-<sha1>.json`(키 값은 이름·기록에 안 넣음).
 - 만들기 `tools/build_fastexit.py`, 시험 `tests/test_fastexit.py`(7개, 픽스처 `tests/transit_fixture/fastexit_raw.json`).
+
+## 9. 접근성 자료 `access/seoul.json` (12-12, HS 「카카오·네이버·구글 없이 그 수준의 정확도 — 필요한 공공 데이터를 다 모으자」)
+```json
+{"v":1,"made":"2026-12-12","attr":"출처: 서울 열린데이터광장·서울교통공사(공공데이터포털), 공공누리 1유형",
+ "elev":[[37.497952,127.027926,"강남"]],
+ "lift":[[37.481072,126.952713,"서울대입구"]],
+ "cross":[[37.4981,127.0276,37.4982,127.0278]],
+ "bridge":[[위도1,경도1,위도2,경도2]],
+ "under":[[37.565,126.977,37.566,126.978,"시청",1,0]],
+ "heat":[[37.4935,127.0601,"대치1동 주민센터","09:00-18:00"]],
+ "cold":[[37.517236,127.047325,"강남구청 한파쉼터","10:00-17:00"]],
+ "st_fac":[{"t":"elev","l":"2호선","s":"강남","x":"1","d":"1번 출구 방면 대합실 (B1→1F)","g":"out","op":"정상운행"}]}
+```
+| 층 | 뜻 | 출처(서비스) |
+|---|---|---|
+| `elev` | 지하철역 엘리베이터(지상 출입 지점) `[위도, 경도, 역]` | 서울 열린데이터 `tbTraficElvtr` (NODE_WKT POINT, SBWY_STN_NM) |
+| `lift` | 출입구 리프트 `[위도, 경도, 역]` | `tbTraficEntrcLft` |
+| `cross` | 횡단보도 선 `[위도1, 경도1, 위도2, 경도2]`(처음·끝 점) | `tbTraficCrsng` (LNKG_WKT LINESTRING만, 노드 행은 뺌) |
+| `bridge` | 육교 선, `cross`와 같은 모양 | `tbTraficBrdge` |
+| `under` | 역과 이어진 지하보도 `[위도1, 경도1, 위도2, 경도2, 역, 리프트 0/1, 엘리베이터 0/1]` | `tbTraficUndpass` (LIFT, ELVT: Y/양수 → 1) |
+| `heat` | 무더위쉼터 `[위도, 경도, 이름(≤40자), "HH:MM-HH:MM" 또는 ""]` | `TbGtnHwcwP` (LAT, LON, R_AREA_NM, OPR_START_TIME, OPR_END_TIME) |
+| `cold` | 한파쉼터, `heat`와 같은 모양 | `TbGtnCwP` (XCRD/YCRD = EPSG:5186 → 위경도, LAT/LON 있으면 그것 먼저) |
+| `st_fac` | 역 안 편의시설(좌표 없음) | 서울교통공사(공공데이터포털) 아래 표 |
+
+- 좌표는 소수 6자리, 서울 범위(위도 37.40–37.72, 경도 126.75–127.20) 밖 행은 뺌(선은 두 끝이 모두 안이어야). 층마다 정렬, 같은 좌표(선은 방향 무시)는 하나만.
+- EPSG:5186(Korea 2000 / Central Belt 2010: GRS80, 원점 38°N 127°E, 축척 1, 동 200,000 · 북 600,000) 역변환은 `build_access.py` `tm_inverse`(순수 파이썬, Snyder 식, 왕복 오차 1e-8° 미만).
+  X/Y가 북·동 순서로 와도(값이 큰 쪽을 북으로) 받고, 이미 경위도면 그대로.
+- `st_fac` 항목: `t` 종류(`elev` 엘리베이터 · `esc` 에스컬레이터 · `wc` 화장실 · `nurse` 수유실 · `wlift` 휠체어리프트), `l` 노선(`fx_line`, 7장과 같음),
+  `s` 역(`norm_station`), `x` 가까운 출입구 번호(없으면 ""), `d` 자세한 위치(≤60자, 층 정보 「B1→1F」·「지하2」를 괄호로 붙임),
+  `g` 개찰구 안 `in` / 밖 `out` / 모름 "", `op` 운행 상태(받은 그대로 ≤12자, 「보수중」이면 앱은 안내에서 뺌). (t, l, s, x, d, g) 같으면 하나만.
+
+| `st_fac` 출처 | 주소 `https://apis.data.go.kr/B553766` + | 데이터셋 |
+|---|---|---|
+| 엘리베이터 · 에스컬레이터 · 화장실 · 수유실 | `/facility/getFcElvtr` · `/getFcEsctr` · `/getFcRstrm` · `/getFcNrsrm` | 15143841 서울교통공사_편의시설위치정보 |
+| 엘리베이터 · 휠체어리프트 | `/wksn/getWksnElvtr` · `/getWksnWhcllift` | 15143843 서울교통공사_교통약자이용정보 |
+
+- 요청 `?serviceKey=<DATA_GO_KR_KEY 디코딩 키>&dataType=JSON&numOfRows=1000&pageNo=N`, `totalCount`까지 쪽 넘김.
+  **열 이름 미확인** — `COL_*`(lineNm · stnNm · vcntEntrcNo · dtlPstn · bgngFlr/endFlr/stnFlr/grndUdgdSe · gateInoutSe · oprtngSitu 등)를 여러 개 받음.
+  **첫 실행 meta `log.<오퍼레이션>.cols`(앞 50행 열 이름)를 보고 맞출 것.**
+- 인증·미신청(HTTP 401/403, `SERVICE_KEY_IS_NOT_REGISTERED…`)이면 「15143841/15143843 활용신청 필요」 한 줄 남기고 **그 데이터셋 나머지 오퍼레이션도** 건너뜀.
+  서울 열린데이터 `INFO-100`(인증키 오류)이면 서울 출처를 모두 건너뜀, `INFO-200`(자료 없음)은 빈 층(기록 `code`).
+- 출처마다 따로(하나가 실패해도 나머지 계속), 출처 하나당 호출 40번(`--max-calls`), 전체 20분. 응답은 transit 캐시 폴더에 `access-<sha1(출처:서비스:쪽)>.json`(키 값은 이름·기록에 안 넣음).
+- `access/meta.json`: `{"v":1,"made","attr","counts":{층: 개수},"log":{서비스·오퍼레이션: {in, rows, bad, dup, out_bbox, calls, cols, code} 또는 {skip: 이유}},"written","bytes"}` — 늘 씀. 모은 것이 없으면 seoul.json 은 안 씀(404).
+- 앱 쓰는 법(제안): 걷는 길 경로에서 길 건너기는 `cross`/`bridge`/`under` 가까운 곳으로, 어르신 기본은 계단 없는 길(`elev`·`lift`·`under` 리프트/엘리베이터 1) 우선,
+  더위·추위 경보 때 가까운 `heat`/`cold` 쉼터 안내(운영 시각 안일 때만), 역 안에서는 `st_fac`(`g`로 개찰구 안팎 구분).
+- 화면 표시: 「출처: 서울 열린데이터광장·서울교통공사(공공데이터포털), 공공누리 1유형」 (파일 `attr`).
+- 만들기 `tools/build_access.py`, 시험 `tests/test_access.py`(10개, 픽스처 `tests/access_fixture/raw.json` — 열쇠 `seoul:<서비스>:<쪽>` · `metro:<오퍼레이션>:<쪽>`).

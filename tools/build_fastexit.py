@@ -2,8 +2,8 @@
 """이쪽이에요 / This Way — 지하철 빠른 하차(내릴 역에서 계단·에스컬레이터·엘리베이터에 가까운 칸·문) 목록 만들기 (표준 라이브러리만).
 
 출처: 공공데이터포털 「서울교통공사_빠른하차정보」(15143840) OpenAPI
-  기본 주소 https://apis.data.go.kr/B553766/inout — **오퍼레이션 이름 미확인**(이 작업 환경에선 공공데이터포털에 닿지 않음).
-  OPS 순서대로 시도하고, 행이 나온 첫 오퍼레이션을 씀(기록 `op`). ?serviceKey=&pageNo=&numOfRows=1000&dataType=JSON&_type=json
+  주소 https://apis.data.go.kr/B553766/inout/getFstExit (12-12 오퍼레이션 확인, OPS 하나).
+  ?serviceKey=&pageNo=&numOfRows=1000&dataType=JSON&_type=json
   응답 모양도 미확인 → 받은 JSON에서 처음 나오는 「사전들의 목록」을 행으로 봄
     (response.body.items.item · body.items · data · row …, 행이 하나면 사전 하나도 받음), totalCount는 어디에 있든 찾음.
   행 열 이름도 미확인 → 여러 이름을 받음(COL_*). 첫 행의 열 이름(값 없음)을 기록 `cols`에 남겨 나중에 맞춤.
@@ -41,7 +41,7 @@ from build_transit import norm_station  # noqa: E402
 
 SRC = "서울교통공사_빠른하차정보(공공데이터포털)"
 API = "https://apis.data.go.kr/B553766/inout"
-OPS = ("/getFstExit", "/getFastExit", "/getFstExitInfo", "/getFastExitInfo", "/getQckgffInfo", "")
+OPS = ("/getFstExit",)   # 12-12 확인된 오퍼레이션은 이것 하나
 PER_PAGE = 1000
 MAX_CALLS = 20
 
@@ -323,7 +323,7 @@ def build(out_dir, pager):
         print("fastexit: 인증 오류·활용신청 안 됨(15143840 활용신청 필요) → 건너뜀 (%s)" % e, flush=True)
         return None
     if not items:
-        print("fastexit: 받은 행 없음(오퍼레이션 이름 확인 필요) → 건너뜀", flush=True)
+        print("fastexit: 받은 행 없음 → 건너뜀", flush=True)
         return None
     cols = sorted(items[0].keys())
     print("fastexit: 첫 행 열 이름 %s" % json.dumps(cols, ensure_ascii=False), flush=True)

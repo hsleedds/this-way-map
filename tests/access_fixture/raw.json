@@ -1,0 +1,358 @@
+{
+ "seoul:tbTraficElvtr:1": {
+  "tbTraficElvtr": {
+   "list_total_count": 1500,
+   "RESULT": {
+    "CODE": "INFO-000",
+    "MESSAGE": "정상 처리되었습니다"
+   },
+   "row": [
+    {
+     "NODE_ID": "E1",
+     "NODE_TYPE_CD": "0",
+     "NODE_WKT": "POINT(127.027926 37.497952)",
+     "SBWY_STN_CD": "222",
+     "SBWY_STN_NM": "강남역",
+     "SGG_NM": "강남구"
+    },
+    {
+     "NODE_ID": "E2",
+     "NODE_TYPE_CD": "0",
+     "NODE_WKT": "POINT (126.9706511 37.5546788)",
+     "SBWY_STN_NM": "서울역(1호선)"
+    },
+    {
+     "NODE_ID": "E3",
+     "NODE_WKT": "POINT(126.70 37.45)",
+     "SBWY_STN_NM": "인천시청"
+    },
+    {
+     "NODE_ID": "E4",
+     "NODE_WKT": "POINT(127.0279264 37.4979521)",
+     "SBWY_STN_NM": "강남"
+    }
+   ]
+  }
+ },
+ "seoul:tbTraficElvtr:2": {
+  "tbTraficElvtr": {
+   "list_total_count": 1500,
+   "RESULT": {
+    "CODE": "INFO-000",
+    "MESSAGE": "정상 처리되었습니다"
+   },
+   "row": [
+    {
+     "NODE_ID": "E5",
+     "NODE_WKT": "POINT(127.100206 37.513272)",
+     "SBWY_STN_NM": "잠실"
+    },
+    {
+     "NODE_ID": "E6",
+     "NODE_WKT": "LINESTRING(127.1 37.5, 127.2 37.6)",
+     "SBWY_STN_NM": "선 행"
+    }
+   ]
+  }
+ },
+ "seoul:tbTraficEntrcLft:1": {
+  "tbTraficEntrcLft": {
+   "list_total_count": 1,
+   "RESULT": {
+    "CODE": "INFO-000",
+    "MESSAGE": "정상 처리되었습니다"
+   },
+   "row": [
+    {
+     "NODE_WKT": "POINT(126.952713 37.481072)",
+     "SBWY_STN_NM": "서울대입구"
+    }
+   ]
+  }
+ },
+ "seoul:tbTraficCrsng:1": {
+  "tbTraficCrsng": {
+   "list_total_count": 6,
+   "RESULT": {
+    "CODE": "INFO-000",
+    "MESSAGE": "정상 처리되었습니다"
+   },
+   "row": [
+    {
+     "NODE_ID": "N1",
+     "NODE_WKT": "POINT(127.0276 37.4981)"
+    },
+    {
+     "LNKG_ID": "L1",
+     "LNKG_WKT": "LINESTRING(127.027600 37.498100, 127.027700 37.498150, 127.027800 37.498200)"
+    },
+    {
+     "LNKG_ID": "L2",
+     "LNKG_WKT": "LINESTRING(127.0278 37.4982, 127.0276 37.4981)"
+    },
+    {
+     "LNKG_ID": "L3",
+     "LNKG_WKT": "MULTILINESTRING((126.9780 37.5660, 126.9782 37.5662))"
+    },
+    {
+     "LNKG_ID": "L4",
+     "LNKG_WKT": "LINESTRING(127.3 37.5, 127.31 37.5)"
+    },
+    {
+     "LNKG_ID": "L5",
+     "LNKG_WKT": "LINESTRING(126.9900 37.5700, 126.9900 37.5700)"
+    }
+   ]
+  }
+ },
+ "seoul:tbTraficBrdge:1": {
+  "tbTraficBrdge": {
+   "list_total_count": 0,
+   "RESULT": {
+    "CODE": "INFO-200",
+    "MESSAGE": "해당하는 데이터가 없습니다."
+   }
+  }
+ },
+ "seoul:tbTraficUndpass:1": {
+  "tbTraficUndpass": {
+   "list_total_count": 2,
+   "RESULT": {
+    "CODE": "INFO-000",
+    "MESSAGE": "정상 처리되었습니다"
+   },
+   "row": [
+    {
+     "LNKG_WKT": "LINESTRING(126.977 37.565, 126.978 37.566)",
+     "SBWY_STN_NM": "시청역",
+     "LIFT": "Y",
+     "ELVT": "N"
+    },
+    {
+     "LNKG_WKT": "LINESTRING(127.001 37.570, 127.002 37.571)",
+     "SBWY_STN_NM": "동대문",
+     "LIFT": "0",
+     "ELVT": "2"
+    }
+   ]
+  }
+ },
+ "seoul:TbGtnHwcwP:1": {
+  "TbGtnHwcwP": {
+   "list_total_count": 3,
+   "RESULT": {
+    "CODE": "INFO-000",
+    "MESSAGE": "정상 처리되었습니다"
+   },
+   "row": [
+    {
+     "R_AREA_NM": "대치1동 주민센터",
+     "LAT": "37.4935",
+     "LON": "127.0601",
+     "OPR_START_TIME": "0900",
+     "OPR_END_TIME": "1800"
+    },
+    {
+     "R_AREA_NM": "역삼 경로당",
+     "LAT": 37.5,
+     "LON": 127.04,
+     "OPR_START_TIME": "09:00:00",
+     "OPR_END_TIME": "21:00:00"
+    },
+    {
+     "R_AREA_NM": "좌표 없음",
+     "LAT": "",
+     "LON": ""
+    }
+   ]
+  }
+ },
+ "seoul:TbGtnCwP:1": {
+  "TbGtnCwP": {
+   "list_total_count": 3,
+   "RESULT": {
+    "CODE": "INFO-000",
+    "MESSAGE": "정상 처리되었습니다"
+   },
+   "row": [
+    {
+     "R_AREA_NM": "강남구청 한파쉼터",
+     "XCRD": "204183.772",
+     "YCRD": "546418.151",
+     "OPR_START_TIME": "1000",
+     "OPR_END_TIME": "1700"
+    },
+    {
+     "R_AREA_NM": "종로 한파쉼터(북동 순서)",
+     "XCRD": "552602.765",
+     "YCRD": "198176.323"
+    },
+    {
+     "R_AREA_NM": "위경도 있음",
+     "LAT": "37.6",
+     "LON": "127.05",
+     "XCRD": "0",
+     "YCRD": "0"
+    }
+   ]
+  }
+ },
+ "metro:/facility/getFcElvtr:1": {
+  "response": {
+   "header": {
+    "resultCode": "00",
+    "resultMsg": "NORMAL SERVICE."
+   },
+   "body": {
+    "items": {
+     "item": [
+      {
+       "lineNm": "2호선",
+       "stnNm": "강남",
+       "vcntEntrcNo": "1번 출입구",
+       "dtlPstn": "1번 출구 방면 대합실",
+       "bgngFlr": "B1",
+       "endFlr": "1F",
+       "gateInoutSe": "외부",
+       "oprtngSitu": "정상운행"
+      },
+      {
+       "lineNm": "02호선",
+       "stnNm": "강남역",
+       "vcntEntrcNo": "",
+       "dtlPstn": "대합실-승강장 (내선)",
+       "stnFlr": "2",
+       "grndUdgdSe": "지하",
+       "gateInoutSe": "게이트 내부",
+       "oprtngSitu": "보수중"
+      }
+     ]
+    },
+    "numOfRows": 1000,
+    "pageNo": 1,
+    "totalCount": 1001
+   }
+  }
+ },
+ "metro:/facility/getFcElvtr:2": {
+  "response": {
+   "header": {
+    "resultCode": "00",
+    "resultMsg": "NORMAL SERVICE."
+   },
+   "body": {
+    "items": {
+     "item": {
+      "lineNm": "3호선",
+      "stnNm": "압구정",
+      "vcntEntrcNo": "3",
+      "dtlPstn": "3번 출구 앞 아주 긴 설명 아주 긴 설명 아주 긴 설명 아주 긴 설명 아주 긴 설명 아주 긴 설명 아주 긴 설명 아주 긴 설명 아주 긴 설명 아주 긴 설명 아주 긴 설명 아주 긴 설명 "
+     }
+    },
+    "numOfRows": 1000,
+    "pageNo": 1,
+    "totalCount": 1001
+   }
+  }
+ },
+ "metro:/facility/getFcEsctr:1": {
+  "response": {
+   "header": {
+    "resultCode": "00",
+    "resultMsg": "NORMAL SERVICE."
+   },
+   "body": {
+    "items": {
+     "item": [
+      {
+       "lineNm": "2호선",
+       "stnNm": "강남",
+       "vcntEntrcNo": "11",
+       "dtlPstn": "11번 출구",
+       "oprtngSitu": "상행"
+      }
+     ]
+    },
+    "numOfRows": 1000,
+    "pageNo": 1,
+    "totalCount": 1
+   }
+  }
+ },
+ "metro:/facility/getFcRstrm:1": {
+  "response": {
+   "header": {
+    "resultCode": "00",
+    "resultMsg": "NORMAL SERVICE."
+   },
+   "body": {
+    "items": {
+     "item": [
+      {
+       "lineNm": "2호선",
+       "stnNm": "강남",
+       "dtlPstn": "대합실 1번 출구 방면",
+       "gateInoutSe": "내부"
+      },
+      {
+       "lineNm": "2호선",
+       "stnNm": "",
+       "dtlPstn": "역 이름 없음"
+      }
+     ]
+    },
+    "numOfRows": 1000,
+    "pageNo": 1,
+    "totalCount": 2
+   }
+  }
+ },
+ "metro:/facility/getFcNrsrm:1": {
+  "response": {
+   "header": {
+    "resultCode": "00",
+    "resultMsg": "NORMAL SERVICE."
+   },
+   "body": {
+    "items": {
+     "item": [
+      {
+       "lineNm": "3호선",
+       "stnNm": "압구정",
+       "dtlPstn": "고객안내센터 옆",
+       "gateInoutSe": "IN"
+      }
+     ]
+    },
+    "numOfRows": 1000,
+    "pageNo": 1,
+    "totalCount": 1
+   }
+  }
+ },
+ "metro:/wksn/getWksnElvtr:1": {
+  "_http": 401
+ },
+ "metro:/wksn/getWksnWhcllift:1": {
+  "response": {
+   "header": {
+    "resultCode": "00",
+    "resultMsg": "NORMAL SERVICE."
+   },
+   "body": {
+    "items": {
+     "item": [
+      {
+       "lineNm": "1호선",
+       "stnNm": "서울",
+       "dtlPstn": "신청 안 됨 — 이 행은 안 나와야 함"
+      }
+     ]
+    },
+    "numOfRows": 1000,
+    "pageNo": 1,
+    "totalCount": 1
+   }
+  }
+ }
+}

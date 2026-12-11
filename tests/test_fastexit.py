@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """지하철 빠른 하차 목록 시험 (pytest 없이): python3 tests/test_fastexit.py
 
-tests/transit_fixture/fastexit_raw.json (가짜 공공데이터포털 응답: 첫 오퍼레이션 404 → 둘째 오퍼레이션 2쪽) → transit/fastexit.json
+tests/transit_fixture/fastexit_raw.json (가짜 공공데이터포털 응답: /getFstExit 2쪽) → transit/fastexit.json
 """
 import json
 import os
@@ -86,9 +86,10 @@ def _():
     assert rows == [] and st["bad"] == 4
 
 
-@check("오퍼레이션 404면 다음 것 · 여러 쪽 · 첫 행 열 이름 기록")
+@check("오퍼레이션 /getFstExit · 여러 쪽 · 첫 행 열 이름 기록")
 def _():
-    assert STATS["op"] == "/getFastExit" and STATS["rows"] == len(ROWS) == 8, STATS
+    assert bx.OPS == ("/getFstExit",)
+    assert STATS["op"] == "/getFstExit" and STATS["rows"] == len(ROWS) == 8, STATS
     assert STATS["cols"] == ["exitNo", "lineNm", "plfmCmgFac", "qckgffVhclDoorNo", "stnNm", "upbdnbSe"]
     assert any(k[1] == "합정" for k in KEYS)                                 # 2쪽
     assert bx.find_items({"response": {"body": {"items": {"item": {"a": 1}}}}}) == [{"a": 1}]
@@ -102,7 +103,7 @@ def _():
     assert bx.is_auth_error(200, "<OpenAPI_ServiceResponse><cmmMsgHeader><returnAuthMsg>"
                                  "SERVICE_KEY_IS_NOT_REGISTERED_ERROR</returnAuthMsg></cmmMsgHeader></OpenAPI_ServiceResponse>")
     assert bx.is_auth_error(200, {"response": {"header": {"resultCode": "30", "resultMsg": "SERVICE KEY IS NOT REGISTERED"}}})
-    assert not bx.is_auth_error(200, RAW["/getFastExit?pageNo=1&numOfRows=1000"])
+    assert not bx.is_auth_error(200, RAW["/getFstExit?pageNo=1&numOfRows=1000"])
     assert not bx.is_auth_error(404, {"_http": 404})
     bad = {k: {"response": {"header": {"resultCode": "30", "resultMsg": "SERVICE_KEY_IS_NOT_REGISTERED_ERROR"}}} for k in RAW}
     out = tempfile.mkdtemp(prefix="thisway-fastexit-auth-")
