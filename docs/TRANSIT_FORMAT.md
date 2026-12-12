@@ -244,3 +244,12 @@
   쉬어 가기 `park`, 교통약자 콜택시 `mobility`(지역으로 찾아 전화), 여행·검색 `tour_info`·`museum`·`heritage`·`festival`·`show`·`library`, 복지 `meal`·`health`, `bike`.
 - 화면 표시: 「출처: 공공데이터포털 전국 표준데이터(공공누리 1유형·저작자표시)」 (파일 `attr`). 데이터셋마다 이용허락이 공공누리 1유형(출처표시) 또는 저작자표시 — 둘 다 출처만 밝히면 됨.
 - 만들기 `tools/build_poi_std.py`, 시험 `tests/test_poi_std.py`(10개, 픽스처 `tests/poi_fixture/raw.json` — 열쇠 `<층>:<쪽>`).
+
+## 11. 보통 지도 `base/` (12-12, HS 「A로 진행」 — 카카오·네이버·구글·외부 조각 서버 없이 읽기 쉬운 보통 지도)
+- 주소: `https://hsleedds.github.io/this-way-map/base/{z}/{x}/{y}.mvt` (XYZ, 날 MVT protobuf — gzip 아님, Pages 가 전송 때 알아서 압축). 빈 조각은 파일 없음(404 = 그 자리 자료 없음).
+- 스키마: **Protomaps basemap v4** — 층 `earth`·`water`·`landuse`·`landcover`·`roads`·`buildings`·`places`·`pois`·`transit`·`boundaries`. 만들기: protomaps/basemaps `tiles/` Planetiler 프로필(고정 커밋 `PM_COMMIT`, 워크플로 `build-base.yml`), 입력은 걷는 길 조각과 같은 Geofabrik south-korea-latest.osm.pbf(+ 바다·육지 다각형·Natural Earth·daylight landcover).
+- 줌: 목표 0~15, `base/` 가 650 MB 를 넘으면 자동으로 z15 를 빼고 14 까지. **12-12 첫 실행: z15 판 746 MB → maxzoom 14**(조각 172,796개, 362 MB). 앱은 `meta.maxzoom` 을 소스 maxzoom 으로 쓰고 그 위는 확대(overzoom).
+- `base/meta.json`: `{"v":1,"schema":"protomaps-v4","minzoom":0,"maxzoom":15,"made":"YYYY-MM-DD","bounds":[w,s,e,n],"tiles":N,"bytes":B,"attr":"© OpenStreetMap 기여자 (ODbL)"}` — 앱은 `made` 가 바뀌면 받아 둔 조각을 버림.
+- 글리프(라틴·그리스·키릴만): `base/fonts/{fontstack}/{start}-{end}.pbf`, fontstack = `Noto Sans Regular` · `Noto Sans Medium`(protomaps/basemaps-assets), 범위 `0-255` … `8192-8447`. 한글은 MapLibre `localIdeographFontFamily` 로 기기에서 그림(CJK 범위 안 올림). 스타일 `glyphs`: `https://hsleedds.github.io/this-way-map/base/fonts/{fontstack}/{range}.pbf`.
+- 화면 표시: 「© OpenStreetMap 기여자 (ODbL)」 (meta `attr`).
+- 만들기 `tools/mbtiles_to_dir.py`(.mbtiles → 폴더, TMS y 뒤집기·gzip 풀기·빈 조각 건너뛰기), 시험 `tests/test_base.py`. gh-pages 올리기 `tools/publish_pages.sh mine out base`(다른 폴더는 그대로).

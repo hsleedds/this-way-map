@@ -15,6 +15,7 @@
 - **12-10 17:47 실행 결과**: 출구 4,257개(exits/kr.tsv 올라감), 서울 버스 노선은 그대로 1,264개(정류장 20,372 — 이어 받기로 늘지 않음, 하루 호출 한도 확인 필요), 빠른 환승은 「HTTP 401 등록되지 않은 인증키」로 건너뜀 → **12-12 HS가 파일데이터 CSV를 받아 줌 → `data/fastxfer_20261113.csv`(UTF-8), API가 안 되면 이걸로 682행(갈아탈 방향 `xn` 포함), 활용신청 없어도 됨. 다음 판 2027-11.** 빠른 하차(15143840)는 이 실행 뒤에 추가돼 다음 실행부터.
 - **걷기 접근성 자료(12-12, 아직 실제 실행 전)**: HS 「카카오·네이버·구글 없이 그 수준의 정확도」 → `tools/build_access.py` → `access/seoul.json`(층 `elev`·`lift`·`cross`·`bridge`·`under`·`heat`·`cold` 좌표 배열 + `st_fac` 역 편의시설 객체) + `access/meta.json`(개수·출처별 기록·열 이름). 서울 열린데이터 7개 서비스(SEOUL_OPENAPI_KEY, 한파쉼터 EPSG:5186 → 순수 파이썬 역변환) + 서울교통공사 facility·wksn 6개 오퍼레이션(DATA_GO_KR_KEY, 열 이름 미확인). 출처마다 따로 건너뜀, 출처당 40번·전체 20분. 시험 `tests/test_access.py`(10개, 픽스처 `tests/access_fixture/raw.json`). 워크플로 Build accessibility data(continue-on-error). 형식 TRANSIT_FORMAT.md 9장.
 - **전국 표준데이터 장소 층(12-12, 아직 실제 실행 전)**: HS 「전국 ○○ 표준데이터」 → `tools/build_poi_std.py` → `poi/kr_std.json`(`layers` 14개: bridge·light·park·mobility·pubfac·tour_info·museum·heritage·festival·show·library·meal·health·bike) + `poi/meta.json`(개수·`log.*.cols`·`need_apply`). 보안등은 소수 5자리·20 m 격자 하나, 15 MB 넘으면 `poi/light/{x}/{y}.json`(z13). 엔드포인트 14개 모두 확인(`tn_pubr_public_*_api`), 열 이름은 latitude/longitude·parkNm·fcltyNm·fstvlNm 등 일부만 확인. 데이터셋마다 따로 건너뜀, 보안등 마지막, 전체 25분, 캐시로 이어 받기. 시험 `tests/test_poi_std.py`(10개). 워크플로 Build nationwide POI(continue-on-error). 형식 TRANSIT_FORMAT.md 10장.
+- **보통 지도 base(12-12, HS 「A로 진행」)**: `build-base.yml` — protomaps/basemaps 고정 커밋(Tiles 4.15.2, Planetiler 0.10.2)을 Maven 빌드 → Geofabrik 한국 pbf → `kr.mbtiles` → `tools/mbtiles_to_dir.py` → `base/{z}/{x}/{y}.mvt`(날 MVT, 빈 조각 없음) + `base/meta.json` + 라틴 글리프 `base/fonts/Noto Sans Regular|Medium/{0-255…8192-8447}.pbf`(33개씩). **12-12 첫 실행 29분: z15 판 746 MB라 자동으로 maxzoom 14** → 조각 172,796개 362 MB, gh-pages 전체 535 MB·파일 200,766개. 형식 TRANSIT_FORMAT.md 11장.
 - 2026-12-07 첫 실행 성공(5분, 메모리 4.7GB): 길 1,853,344개 중 1,764,616개, **조각 27,485개, 817MB**(압축 전) → gh-pages 올림. Pages 켜기는 HS가 설정에서(이 작업 환경은 Pages API 막힘).
 
 ## 확정 결정과 이유
@@ -23,11 +24,13 @@
 - 조각 주소: https://hsleedds.github.io/this-way-map/tiles/14/{x}/{y}.json , 저작권 표시 「지도 © OpenStreetMap 기여자」 필수.
 - 출구 목록 주소: https://hsleedds.github.io/this-way-map/exits/kr.tsv (앱이 한 번 받음), 같은 「지도 © OpenStreetMap 기여자 (ODbL)」 표시.
 - 여행 앱 자체 관광지 DB는 여기에 섞지 않음(ODbL 공유 조건).
+- 보통 지도 = Protomaps basemap 스키마 v4(OpenMapTiles 아님), 주소 https://hsleedds.github.io/this-way-map/base/{z}/{x}/{y}.mvt , 큰 .pmtiles 파일 하나 대신 폴더(저장소 파일 100 MB 한도). base/ 650 MB 넘으면 z15 빼기(사이트 1 GB 한도). 한글 글자는 기기(MapLibre localIdeographFontFamily), 표시 「© OpenStreetMap 기여자 (ODbL)」.
+- gh-pages 는 두 워크플로가 나눠 씀: `tools/publish_pages.sh` — build-tiles 는 `all-but site base`(base/ 남김), build-base 는 `mine out base`(base/ 만). 깊이 1로 받아 orphan 커밋 force-with-lease, concurrency 묶음 `gh-pages-publish`.
 
 ## 실행
-- 매달 3일 18:17 UTC 자동, 또는 Actions → build-tiles → Run workflow. 순서: 시험 → Geofabrik 한국 pbf 받기·md5 → 조각 → gh-pages 강제 push.
+- 매달 3일 18:17 UTC 자동, 또는 Actions → build-tiles → Run workflow. 보통 지도는 매달 3일 21:47 UTC build-base(또는 `gh workflow run build-base.yml -R hsleedds/this-way-map --ref main`, 입력 maxzoom). 순서: 시험 → Geofabrik 한국 pbf 받기·md5 → 조각 → gh-pages 강제 push.
 - Pages: Settings → Pages → gh-pages / root (첫 실행 뒤 한 번).
-- 로컬 시험: `python3 tests/test_pipeline.py` · `python3 tests/test_transit.py` · `python3 tests/test_exits.py` · `python3 tests/test_fastxfer.py` · `python3 tests/test_fastexit.py` · `python3 tests/test_access.py` · `python3 tests/test_poi_std.py`(통과하면 transit_vectors.json·fixture 다시 씀)
+- 로컬 시험: `python3 tests/test_base.py` · `python3 tests/test_pipeline.py` · `python3 tests/test_transit.py` · `python3 tests/test_exits.py` · `python3 tests/test_fastxfer.py` · `python3 tests/test_fastexit.py` · `python3 tests/test_access.py` · `python3 tests/test_poi_std.py`(통과하면 transit_vectors.json·fixture 다시 씀)
 
 ## 다음 할 일
 00. **HS 할 일: 공공데이터포털에서 같은 계정(DATA_GO_KR_KEY)으로 표준데이터 Open API 14개 활용신청(자동 승인)** — `https://www.data.go.kr/data/<번호>/openapi.do` → 활용신청: 15025444 육교 · 15017320 보안등 · 15012890 도시공원 · 15028207 교통약자이동지원센터 · 15013117 공공시설개방 · 15013112 관광안내소 · 15017323 박물관미술관 · 15021147 향토유산 · 15013104 문화축제 · 15013106 공연행사 · 15013109 도서관 · 15013107 무료급식소 · 15021137 건강증진센터 · 15017319 자전거대여소. 안 된 것은 meta `need_apply`에 남음. 첫 실행 뒤 `log.*.cols`로 COL_NAME 등 맞추기.
@@ -38,7 +41,7 @@
 4. 대중교통: 키 넣고 첫 실행 → meta.json 크기·호출 수·오류 확인, 지하철 노선 순서(외부코드 어림) 눈으로 확인, 지하철 실제 시간표로 배차 바꾸기, 출구(엘리베이터) `ex` 붙이기, 부산 등 지역 넓히기.
 
 ## 주의
-- Pages 사이트 권장 한도 약 1GB. 넘으면 나라별 저장소 또는 Cloudflare R2.
+- Pages 사이트 권장 한도 약 1GB(12-12 지금 535 MB — base 362 MB + 걷는 길 등). build-tiles 의 올리기 단계를 옛 방식(새로 init 해 force push)으로 되돌리면 base/ 가 지워짐. 넘으면 나라별 저장소 또는 Cloudflare R2.
 - 대중교통 규칙(운행일·공휴일·출구)을 바꾸면 세 앱과 transit_vectors.json 함께.
 - 조각 규칙을 바꾸면 세 앱(this-way android/ios/web)과 vectors.json을 함께 바꿀 것. 대중교통 형식은 관리자 창 약속(TRANSIT_CONTRACT.md)이 먼저.
 - 대중교통 API 개발계정 하루 한도 주의(서울 버스 약 1,000건 → 노선 약 600개 겨우). 키 값은 비밀값으로만, 로그·캐시 파일 이름에 넣지 않음.
@@ -49,4 +52,4 @@
 ## 아이폰 대응
 - 해당 없음(데이터 저장소). 아이폰 앱도 같은 조각을 씀.
 
-마지막 갱신: 2026-12-12 (전국 표준데이터 장소 층 poi/kr_std.json)
+마지막 갱신: 2026-12-12 (보통 지도 base/ protomaps v4, maxzoom 14)
