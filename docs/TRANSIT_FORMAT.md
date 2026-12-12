@@ -190,3 +190,57 @@
   더위·추위 경보 때 가까운 `heat`/`cold` 쉼터 안내(운영 시각 안일 때만), 역 안에서는 `st_fac`(`g`로 개찰구 안팎 구분).
 - 화면 표시: 「출처: 서울 열린데이터광장·서울교통공사(공공데이터포털), 공공누리 1유형」 (파일 `attr`).
 - 만들기 `tools/build_access.py`, 시험 `tests/test_access.py`(10개, 픽스처 `tests/access_fixture/raw.json` — 열쇠 `seoul:<서비스>:<쪽>` · `metro:<오퍼레이션>:<쪽>`).
+
+## 10. 전국 장소 층 `poi/kr_std.json` (12-12, HS 「전국 ○○ 표준데이터」 — 어르신 걷기·밤길·여행 검색)
+```json
+{"v":1,"made":"2026-12-12","attr":"출처: 공공데이터포털 전국 표준데이터(공공누리 1유형·저작자표시)",
+ "layers":{
+  "bridge":[[37.4945,127.0634,"대치역 육교"]],
+  "park":[[위도,경도,"공원 이름"]],
+  "mobility":[[37.5172,127.0473,"강남구 교통약자이동지원센터","1588-4388","서울특별시 강남구"],[null,null,"부산 두리발","1555-1114","부산광역시"]],
+  "pubfac":[[위도,경도,"시설 이름","개방시설 유형"]],
+  "tour_info":[[위도,경도,"관광안내소 이름","전화"]],
+  "museum":[[37.523984,126.980355,"국립중앙박물관","박물관"]],
+  "heritage":[[위도,경도,"향토유산 이름","구분"]],
+  "festival":[[37.57,126.98,"겨울 빛 축제","2026-12-01","2027-01-31"]],
+  "show":[[37.4786,127.0119,"송년 음악회","2026-12-20","2026-12-20"]],
+  "library":[[37.499,127.058,"강남구립 대치도서관","공공도서관"]],
+  "meal":[[37.498,127.06,"대치동 경로식당","02-000-0000"]],
+  "health":[[위도,경도,"건강증진센터 이름","전화"]],
+  "bike":[[35.228,128.681,"창원 누비자 1번"]],
+  "light":[[37.49451,127.06341]]}}
+```
+| 층 | 칸(위도·경도 뒤) | 데이터셋(활용신청 링크 `https://www.data.go.kr/data/<번호>/openapi.do`) | 엔드포인트 `https://api.data.go.kr/openapi/` + |
+|---|---|---|---|
+| `bridge` 육교 | 이름 | 15025444 전국육교정보표준데이터 | `tn_pubr_public_overpass_api` |
+| `park` 도시공원 | 이름 | 15012890 전국도시공원정보표준데이터 | `tn_pubr_public_cty_park_info_api` |
+| `mobility` 교통약자이동지원센터 | 이름, 전화(예약), 지역(시도 시군구) | 15028207 | `tn_pubr_public_tfcwker_mvmn_cnter_api` |
+| `pubfac` 공공시설개방 | 이름, 유형 | 15013117 | `tn_pubr_public_pblfclt_opn_info_api` |
+| `tour_info` 관광안내소 | 이름, 전화 | 15013112 | `tn_pubr_public_trsmic_api` |
+| `museum` 박물관미술관 | 이름, 박물관/미술관 | 15017323 | `tn_pubr_public_museum_artgr_info_api` |
+| `heritage` 향토유산(구 향토문화유적) | 이름, 구분 | 15021147 전국향토유산표준데이터 | `tn_pubr_public_nvpc_cltur_relics_api` |
+| `festival` 문화축제 | 이름, 시작, 끝(YYYY-MM-DD) | 15013104 | `tn_pubr_public_cltur_fstvl_api` |
+| `show` 공연행사 | 이름, 시작, 끝 | 15013106 | `tn_pubr_public_pblprfr_event_info_api` |
+| `library` 도서관 | 이름, 도서관 유형 | 15013109 | `tn_pubr_public_lbrry_api` |
+| `meal` 무료급식소 | 이름, 전화 | 15013107 | `tn_pubr_public_free_mlsv_api` |
+| `health` 건강증진센터 | 이름, 전화 | 15021137 | `tn_pubr_public_hp_cnter_api` |
+| `bike` 자전거대여소 | 이름 | 15017319 | `tn_pubr_public_bcycl_lend_api` |
+| `light` 보안등 | (없음) | 15017320 전국보안등정보표준데이터 | `tn_pubr_public_scrty_lmp_api` |
+
+- 요청 `?serviceKey=<DATA_GO_KR_KEY 디코딩 키>&pageNo=N&numOfRows=1000&type=json`, `totalCount`까지 쪽 넘김. 응답 열은 camelCase.
+  확인된 열: `latitude`·`longitude`(모두), `parkNm`, `fcltyNm`·`fcltyType`(박물관), `fstvlNm`·`fstvlStartDate`, `installationCo`(보안등).
+  나머지 이름 열은 **미확인** → `COL_NAME` 여러 개 + 못 찾으면 기관·지역이 아닌 첫 `…Nm`. **첫 실행 meta `log.<층>.cols`(앞 50행 열 이름)로 맞출 것.**
+- 좌표 소수 6자리, 한국 범위(위도 33.0–38.7, 경도 124.5–132.0) 밖·0·빈 값은 뺌, 위도·경도가 바뀌어 오면 바로잡음. 이름 ≤40자.
+  층마다 (위도, 경도, 이름) 같으면 하나만, 위도 순 정렬. `mobility`만 좌표가 없어도 남김(`null`, 전화·지역 안내용, 목록 맨 뒤).
+- `festival`·`show`: 끝 날짜(없으면 시작 날짜)가 `made` 보다 앞이면 뺌(기록 `old`).
+- `light` 보안등: `[위도, 경도]` 소수 **5자리**, 20 m 격자(위도 20/111,320°, 경도는 그 줄의 cos 보정) 칸마다 처음 하나만(기록 `thin`).
+  JSON 이 15 MB 를 넘으면 `layers.light` 대신 `"light_tiles":{"z":13,"url":"light/{x}/{y}.json","n":개수,"tiles":조각 수}` 이고
+  `poi/light/{x}/{y}.json` = `{"v":1,"z":13,"x","y","made","attr","p":[[위도,경도],…]}`(z13 XYZ, 대중교통 조각과 같은 `tile_of`). 없는 조각은 404 = 보안등 없음.
+- 받기 순서는 표 순서, 보안등은 늘 마지막(남은 시간만큼). 출처 하나당 호출 60번(`--max-calls`), 보안등 2,500번(`--light-calls`), 전체 25분.
+  한도에 걸려 덜 받으면 기록 `partial: true` — 응답은 transit 캐시 폴더에 `poi-<sha1(std:<엔드포인트>:<쪽>)>.json`(키 값은 이름·기록에 안 넣음)이라 다음 실행이 이어 받음.
+- 인증·미신청(HTTP 401/403, `SERVICE_KEY_IS_NOT_REGISTERED…`, 결과 코드 20·30~33)이면 「<번호> 활용신청 필요」 한 줄 남기고 **그 출처만** 건너뜀. 결과 코드 `03`(자료 없음)은 빈 층(기록 `code`).
+- `poi/meta.json`: `{"v":1,"made","attr","counts":{층: 개수},"log":{층: {ds, in, rows, bad, dup, out_bbox, thin, old, calls, total, cols, code, partial} 또는 {skip, ds}},"need_apply":[번호…],"light_tiles","written","bytes"}` — 늘 씀. 모은 것이 없으면 kr_std.json 은 안 씀(404).
+- 앱 쓰는 법(제안): 밤(일몰 뒤)에는 경로 후보 중 `light` 가 촘촘한 길(예: 길 50 m 마다 보안등 개수)을 우선, 길 건너기는 `bridge`(어르신에겐 계단 → 횡단보도 우선, 육교는 안내만),
+  쉬어 가기 `park`, 교통약자 콜택시 `mobility`(지역으로 찾아 전화), 여행·검색 `tour_info`·`museum`·`heritage`·`festival`·`show`·`library`, 복지 `meal`·`health`, `bike`.
+- 화면 표시: 「출처: 공공데이터포털 전국 표준데이터(공공누리 1유형·저작자표시)」 (파일 `attr`). 데이터셋마다 이용허락이 공공누리 1유형(출처표시) 또는 저작자표시 — 둘 다 출처만 밝히면 됨.
+- 만들기 `tools/build_poi_std.py`, 시험 `tests/test_poi_std.py`(10개, 픽스처 `tests/poi_fixture/raw.json` — 열쇠 `<층>:<쪽>`).

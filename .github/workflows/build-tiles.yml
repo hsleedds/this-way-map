@@ -37,6 +37,7 @@ jobs:
           python3 tests/test_fastxfer.py
           python3 tests/test_fastexit.py
           python3 tests/test_access.py
+          python3 tests/test_poi_std.py
 
       - name: Download South Korea extract (Geofabrik)
         run: |
@@ -103,6 +104,15 @@ jobs:
           SEOUL_OPENAPI_KEY: ${{ secrets.SEOUL_OPENAPI_KEY }}
         run: python3 tools/build_access.py --out site --cache /tmp/transit_raw --max-calls 40
 
+      # 전국 표준데이터 장소 층 poi/kr_std.json (육교·보안등·도시공원·교통약자이동지원센터·공공시설개방·관광안내소·박물관미술관·
+      # 향토유산·문화축제·공연행사·도서관·무료급식소·건강증진센터·자전거대여소). DATA_GO_KR_KEY, 데이터셋마다 활용신청 필요 —
+      # 안 된 것은 「<번호> 활용신청 필요」 한 줄 남기고 건너뜀. 보안등은 마지막(남은 시간만큼, 캐시로 다음 실행이 이어 받음), 전체 25분.
+      - name: Build nationwide POI (standard data)
+        continue-on-error: true
+        env:
+          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+        run: python3 tools/build_poi_std.py --out site --cache /tmp/transit_raw --max-calls 60 --light-calls 2500
+
       - name: Prepare site
         run: |
           touch site/.nojekyll   # Jekyll 처리 끄기 (파일이 많아서)
@@ -117,6 +127,8 @@ jobs:
           <p>지하철 빠른 하차 <code>transit/fastexit.json</code>: 출처 서울교통공사_빠른하차정보(공공데이터포털).</p>
           <p>걷기 접근성 <a href="access/seoul.json">access/seoul.json</a>:
           출처: 서울 열린데이터광장·서울교통공사(공공데이터포털), 공공누리 1유형.</p>
+          <p>전국 장소 층 <a href="poi/kr_std.json">poi/kr_std.json</a> (육교·보안등·도시공원·교통약자이동지원센터·공공시설개방·관광안내소·박물관미술관·향토유산·문화축제·공연행사·도서관·무료급식소·건강증진센터·자전거대여소):
+          출처: 공공데이터포털 전국 표준데이터(공공누리 1유형·저작자표시).</p>
           <p>지하철 출구 목록 <a href="exits/kr.tsv">exits/kr.tsv</a> (역 이름·출구 번호·위도·경도, 탭 구분):
           지도 © OpenStreetMap 기여자 (ODbL).</p>
           HTML
@@ -176,5 +188,9 @@ jobs:
             echo '```json'
             cat site/access/meta.json 2>/dev/null || echo '(없음 — 키 확인)'
             echo ""
+            echo '```'
+            echo "## 전국 표준데이터 장소"
+            echo '```json'
+            python3 -c "import json;m=json.load(open('site/poi/meta.json'));print(json.dumps({k:m.get(k) for k in ('counts','need_apply','bytes','light_tiles')},ensure_ascii=False))" 2>/dev/null || echo '(없음 — 키 확인)'
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"

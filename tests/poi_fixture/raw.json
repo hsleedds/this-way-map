@@ -1,0 +1,374 @@
+{
+ "bridge:1": {
+  "response": {
+   "header": {
+    "resultCode": "00",
+    "resultMsg": "NORMAL_SERVICE"
+   },
+   "body": {
+    "items": [
+     {
+      "ovrpassNm": "대치역 육교",
+      "roadKnd": "일반국도",
+      "latitude": "37.4945",
+      "longitude": "127.0634",
+      "institutionNm": "강남구청"
+     },
+     {
+      "ovrpassNm": "  은마   육교 ",
+      "latitude": "127.0571",
+      "longitude": "37.4991",
+      "institutionNm": "강남구청"
+     },
+     {
+      "ovrpassNm": "범위 밖",
+      "latitude": "40.1",
+      "longitude": "127.0"
+     },
+     {
+      "ovrpassNm": "좌표 없음",
+      "latitude": "",
+      "longitude": ""
+     }
+    ],
+    "totalCount": "1003",
+    "numOfRows": "1000",
+    "pageNo": "1"
+   }
+  }
+ },
+ "bridge:2": {
+  "response": {
+   "header": {
+    "resultCode": "00",
+    "resultMsg": "NORMAL_SERVICE"
+   },
+   "body": {
+    "items": [
+     {
+      "ovrpssNmX": "",
+      "fooNm": "모르는열 육교",
+      "institutionNm": "부평구청",
+      "latitude": 37.489,
+      "longitude": 126.724
+     },
+     {
+      "육교명": "한글열 육교",
+      "위도": "35.1601",
+      "경도": "129.0560"
+     },
+     {
+      "ovrpassNm": "대치역 육교",
+      "latitude": "37.4945",
+      "longitude": "127.0634"
+     },
+     {
+      "institutionNm": "이름없음구청",
+      "latitude": "37.5",
+      "longitude": "127.0"
+     }
+    ],
+    "totalCount": "1003",
+    "numOfRows": "1000",
+    "pageNo": "2"
+   }
+  }
+ },
+ "park:1": {
+  "response": {
+   "header": {
+    "resultCode": "03",
+    "resultMsg": "NODATA_ERROR"
+   },
+   "body": {
+    "items": [],
+    "totalCount": "0"
+   }
+  }
+ },
+ "mobility:1": {
+  "response": {
+   "header": {
+    "resultCode": "00",
+    "resultMsg": "NORMAL_SERVICE"
+   },
+   "body": {
+    "items": [
+     {
+      "tfcwkerMvmnCnterNm": "강남구 교통약자이동지원센터",
+      "rdnmadr": "서울특별시 강남구 삼성로 1",
+      "latitude": "37.5172",
+      "longitude": "127.0473",
+      "rsrvtPhoneNumber": "1588-4388",
+      "institutionNm": "서울시설공단"
+     },
+     {
+      "cnterNm": "부산 두리발",
+      "ctprvnNm": "부산광역시",
+      "signguNm": "",
+      "latitude": "",
+      "longitude": "",
+      "phoneNumber": "1555-1114"
+     },
+     {
+      "fooNm": "",
+      "latitude": "37.5",
+      "longitude": "127.0"
+     }
+    ],
+    "totalCount": "3",
+    "numOfRows": "1000",
+    "pageNo": "1"
+   }
+  }
+ },
+ "pubfac:1": {
+  "_http": 401
+ },
+ "tour_info:1": "<OpenAPI_ServiceResponse><cmmMsgHeader><returnAuthMsg>SERVICE_KEY_IS_NOT_REGISTERED_ERROR</returnAuthMsg><returnReasonCode>30</returnReasonCode></cmmMsgHeader></OpenAPI_ServiceResponse>",
+ "museum:1": {
+  "response": {
+   "header": {
+    "resultCode": "00",
+    "resultMsg": "NORMAL_SERVICE"
+   },
+   "body": {
+    "items": [
+     {
+      "fcltyNm": "국립중앙박물관",
+      "fcltyType": "박물관",
+      "latitude": "37.523984",
+      "longitude": "126.980355",
+      "operPhoneNumber": "02-2077-9000"
+     },
+     {
+      "fcltyNm": "국립현대미술관 서울",
+      "fcltyType": "미술관",
+      "latitude": "37.5786",
+      "longitude": "126.9800"
+     }
+    ],
+    "totalCount": "2",
+    "numOfRows": "1000",
+    "pageNo": "1"
+   }
+  }
+ },
+ "festival:1": {
+  "response": {
+   "header": {
+    "resultCode": "00",
+    "resultMsg": "NORMAL_SERVICE"
+   },
+   "body": {
+    "items": [
+     {
+      "fstvlNm": "지난 축제",
+      "fstvlStartDate": "2026-10-01",
+      "fstvlEndDate": "2026-10-03",
+      "latitude": "37.51",
+      "longitude": "127.06"
+     },
+     {
+      "fstvlNm": "겨울 빛 축제",
+      "fstvlStartDate": "20261201",
+      "fstvlEndDate": "2027.1.31",
+      "latitude": "37.57",
+      "longitude": "126.98"
+     },
+     {
+      "fstvlNm": "하루 축제",
+      "fstvlStartDate": "2026-12-12",
+      "fstvlEndDate": "",
+      "latitude": "35.83",
+      "longitude": "129.21"
+     }
+    ],
+    "totalCount": "3",
+    "numOfRows": "1000",
+    "pageNo": "1"
+   }
+  }
+ },
+ "show:1": {
+  "response": {
+   "header": {
+    "resultCode": "00",
+    "resultMsg": "NORMAL_SERVICE"
+   },
+   "body": {
+    "items": [
+     {
+      "eventNm": "송년 음악회",
+      "opar": "예술의전당",
+      "eventStartDate": "2026-12-20",
+      "eventEndDate": "2026-12-20",
+      "latitude": "37.4786",
+      "longitude": "127.0119"
+     }
+    ],
+    "totalCount": "1",
+    "numOfRows": "1000",
+    "pageNo": "1"
+   }
+  }
+ },
+ "library:1": {
+  "response": {
+   "header": {
+    "resultCode": "00",
+    "resultMsg": "NORMAL_SERVICE"
+   },
+   "body": {
+    "items": [
+     {
+      "lbrryNm": "강남구립 대치도서관",
+      "lbrrySe": "공공도서관",
+      "ctprvnNm": "서울특별시",
+      "signguNm": "강남구",
+      "latitude": "37.4990",
+      "longitude": "127.0580"
+     }
+    ],
+    "totalCount": "1",
+    "numOfRows": "1000",
+    "pageNo": "1"
+   }
+  }
+ },
+ "meal:1": {
+  "response": {
+   "header": {
+    "resultCode": "00",
+    "resultMsg": "NORMAL_SERVICE"
+   },
+   "body": {
+    "items": [
+     {
+      "fcltyNm": "대치동 경로식당",
+      "phoneNumber": "02-000-0000",
+      "mlsvTime": "11:30~13:00",
+      "latitude": "37.4980",
+      "longitude": "127.0600"
+     }
+    ],
+    "totalCount": "1",
+    "numOfRows": "1000",
+    "pageNo": "1"
+   }
+  }
+ },
+ "health:1": {
+  "response": {
+   "header": {
+    "resultCode": "30",
+    "resultMsg": "SERVICE_KEY_IS_NOT_REGISTERED_ERROR"
+   }
+  }
+ },
+ "bike:1": {
+  "response": {
+   "header": {
+    "resultCode": "00",
+    "resultMsg": "NORMAL_SERVICE"
+   },
+   "body": {
+    "items": [
+     {
+      "bcyclLendNm": "창원 누비자 1번",
+      "latitude": "35.2280",
+      "longitude": "128.6810"
+     }
+    ],
+    "totalCount": "1",
+    "numOfRows": "1000",
+    "pageNo": "1"
+   }
+  }
+ },
+ "light:1": {
+  "response": {
+   "header": {
+    "resultCode": "00",
+    "resultMsg": "NORMAL_SERVICE"
+   },
+   "body": {
+    "items": [
+     {
+      "lmpLcNm": "대치동 0",
+      "latitude": "37.4945100",
+      "longitude": "127.0634100"
+     },
+     {
+      "lmpLcNm": "대치동 1",
+      "latitude": "37.4945200",
+      "longitude": "127.0634200"
+     },
+     {
+      "lmpLcNm": "대치동 2",
+      "latitude": "37.4945300",
+      "longitude": "127.0634300"
+     },
+     {
+      "lmpLcNm": "대치동 3",
+      "latitude": "37.4945400",
+      "longitude": "127.0634400"
+     },
+     {
+      "lmpLcNm": "대치동 4",
+      "latitude": "37.4945500",
+      "longitude": "127.0634500"
+     },
+     {
+      "lmpLcNm": "30m 북",
+      "latitude": "37.4947800",
+      "longitude": "127.0634100"
+     },
+     {
+      "lmpLcNm": "범위 밖",
+      "latitude": "0",
+      "longitude": "0"
+     },
+     {
+      "lmpLcNm": "평양",
+      "latitude": "39.03",
+      "longitude": "125.75"
+     },
+     {
+      "lmpLcNm": "좌표 없음"
+     }
+    ],
+    "totalCount": "1012",
+    "numOfRows": "1000",
+    "pageNo": "1"
+   }
+  }
+ },
+ "light:2": {
+  "response": {
+   "header": {
+    "resultCode": "00",
+    "resultMsg": "NORMAL_SERVICE"
+   },
+   "body": {
+    "items": [
+     {
+      "latitude": "37.4945300",
+      "longitude": "127.0634100"
+     },
+     {
+      "latitude": "35.1796",
+      "longitude": "129.0756"
+     },
+     {
+      "latitude": "33.4996",
+      "longitude": "126.5312"
+     }
+    ],
+    "totalCount": "1012",
+    "numOfRows": "1000",
+    "pageNo": "2"
+   }
+  }
+ }
+}
