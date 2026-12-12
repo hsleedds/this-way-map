@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<osm version="0.6" generator="hand">
+  <node id="1" lat="37.5547" lon="126.9706"><tag k="railway" v="station"/><tag k="train" v="yes"/><tag k="name" v="서울역"/></node>
+  <node id="2" lat="37.5559" lon="126.9723"><tag k="railway" v="station"/><tag k="station" v="subway"/><tag k="name" v="서울역"/></node>
+  <node id="3" lat="35.1151" lon="129.0422"><tag k="railway" v="station"/><tag k="name" v="부산역"/></node>
+  <node id="4" lat="37.4979" lon="127.0276"><tag k="railway" v="station"/><tag k="subway" v="yes"/><tag k="name" v="강남"/></node>
+  <node id="5" lat="37.4873" lon="127.1015"><tag k="public_transport" v="station"/><tag k="train" v="yes"/><tag k="name" v="수서역"/></node>
+  <node id="6" lat="37.3160" lon="126.8380"><tag k="railway" v="station"/><tag k="train" v="yes"/><tag k="name" v="중앙역"/></node>
+  <node id="7" lat="35.8700" lon="128.5940"><tag k="railway" v="halt"/><tag k="name" v="중앙역"/></node>
+  <node id="11" lat="35.8790" lon="128.6280"/>
+  <node id="12" lat="35.8790" lon="128.6300"/>
+  <node id="13" lat="35.8810" lon="128.6300"/>
+  <node id="14" lat="35.8810" lon="128.6280"/>
+  <way id="100"><nd ref="11"/><nd ref="12"/><nd ref="13"/><nd ref="14"/><nd ref="11"/><tag k="railway" v="station"/><tag k="name" v="동대구역"/></way>
+  <node id="20" lat="37.5345" lon="127.0946"><tag k="amenity" v="bus_station"/><tag k="name" v="동서울종합터미널"/></node>
+  <node id="21" lat="37.5050" lon="127.0045"/>
+  <node id="22" lat="37.5050" lon="127.0065"/>
+  <node id="23" lat="37.5070" lon="127.0065"/>
+  <way id="101"><nd ref="21"/><nd ref="22"/><nd ref="23"/><nd ref="21"/><tag k="amenity" v="bus_station"/><tag k="name" v="서울고속버스터미널"/></way>
+  <node id="24" lat="35.2843" lon="129.0956"><tag k="amenity" v="bus_station"/><tag k="name" v="부산종합버스터미널"/></node>
+  <node id="25" lat="37.5047" lon="127.0042"><tag k="amenity" v="bus_station"/><tag k="name" v="센트럴시티터미널"/></node>
+  <node id="26" lat="36.3507" lon="127.4376"><tag k="public_transport" v="station"/><tag k="bus" v="yes"/><tag k="name" v="대전복합터미널"/></node>
+  <node id="27" lat="36.3500" lon="127.4300"><tag k="public_transport" v="station"/><tag k="bus" v="yes"/><tag k="name" v="대전역 버스정류장"/></node>
+</osm>

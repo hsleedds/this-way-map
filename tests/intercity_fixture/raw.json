@@ -1,0 +1,202 @@
+{
+ "TrainInfoService/getCtyCodeList?numOfRows=1000&pageNo=1": {
+  "response": {
+   "header": {
+    "resultCode": "00",
+    "resultMsg": "NORMAL SERVICE."
+   },
+   "body": {
+    "items": {
+     "item": [
+      {
+       "citycode": 11,
+       "cityname": "서울특별시"
+      },
+      {
+       "citycode": 21,
+       "cityname": "부산광역시"
+      },
+      {
+       "citycode": 22,
+       "cityname": "대구광역시"
+      }
+     ]
+    },
+    "numOfRows": 1000,
+    "pageNo": 1,
+    "totalCount": 3
+   }
+  }
+ },
+ "TrainInfoService/getCtyAcctoTrainSttnList?cityCode=11&numOfRows=1000&pageNo=1": {
+  "response": {
+   "header": {
+    "resultCode": "00",
+    "resultMsg": "NORMAL SERVICE."
+   },
+   "body": {
+    "items": {
+     "item": [
+      {
+       "nodeid": "NAT010000",
+       "nodename": "서울"
+      },
+      {
+       "nodeid": "NAT010032",
+       "nodename": "용산"
+      },
+      {
+       "nodeid": "NATH30000",
+       "nodename": "수서"
+      }
+     ]
+    },
+    "numOfRows": 1000,
+    "pageNo": 1,
+    "totalCount": 3
+   }
+  }
+ },
+ "TrainInfoService/getCtyAcctoTrainSttnList?cityCode=21&numOfRows=1000&pageNo=1": {
+  "response": {
+   "header": {
+    "resultCode": "00",
+    "resultMsg": "NORMAL SERVICE."
+   },
+   "body": {
+    "items": {
+     "item": {
+      "nodeid": "NAT014445",
+      "nodename": "부산"
+     }
+    },
+    "numOfRows": 1000,
+    "pageNo": 1,
+    "totalCount": 1
+   }
+  }
+ },
+ "TrainInfoService/getCtyAcctoTrainSttnList?cityCode=22&numOfRows=1000&pageNo=1": {
+  "response": {
+   "header": {
+    "resultCode": "00",
+    "resultMsg": "NORMAL SERVICE."
+   },
+   "body": {
+    "items": {
+     "item": [
+      {
+       "nodeid": "NAT013271",
+       "nodename": "동대구"
+      },
+      {
+       "nodeid": "NAT999999",
+       "nodename": "중앙"
+      },
+      {
+       "nodeid": "NAT010000",
+       "nodename": "서울"
+      }
+     ]
+    },
+    "numOfRows": 1000,
+    "pageNo": 1,
+    "totalCount": 3
+   }
+  }
+ },
+ "TrainInfoService/getVhcleKndList?numOfRows=1000&pageNo=1": {
+  "response": {
+   "header": {
+    "resultCode": "00",
+    "resultMsg": "NORMAL SERVICE."
+   },
+   "body": {
+    "items": {
+     "item": [
+      {
+       "vehiclekndid": "00",
+       "vehiclekndnm": "KTX"
+      },
+      {
+       "vehiclekndid": "01",
+       "vehiclekndnm": "새마을호"
+      },
+      {
+       "vehiclekndid": "02",
+       "vehiclekndnm": "무궁화호"
+      },
+      {
+       "vehiclekndid": "17",
+       "vehiclekndnm": "SRT"
+      }
+     ]
+    },
+    "numOfRows": 1000,
+    "pageNo": 1,
+    "totalCount": 4
+   }
+  }
+ },
+ "ExpBusInfoService/getExpBusTrminlList?numOfRows=1000&pageNo=1": {
+  "response": {
+   "header": {
+    "resultCode": "00",
+    "resultMsg": "NORMAL SERVICE."
+   },
+   "body": {
+    "items": {
+     "item": [
+      {
+       "terminalId": "NAEK010",
+       "terminalNm": "서울경부"
+      },
+      {
+       "terminalId": "NAEK032",
+       "terminalNm": "동서울"
+      }
+     ]
+    },
+    "numOfRows": 1000,
+    "pageNo": 1,
+    "totalCount": 1003
+   }
+  }
+ },
+ "ExpBusInfoService/getExpBusTrminlList?numOfRows=1000&pageNo=2": {
+  "response": {
+   "header": {
+    "resultCode": "00",
+    "resultMsg": "NORMAL SERVICE."
+   },
+   "body": {
+    "items": {
+     "item": [
+      {
+       "terminalId": "NAEK700",
+       "terminalNm": "부산"
+      },
+      {
+       "terminalId": "NAEK300",
+       "terminalNm": "대전복합"
+      },
+      {
+       "terminalId": "NAEK020",
+       "terminalNm": "센트럴시티(서울)"
+      },
+      {
+       "terminalId": "NAEK999",
+       "terminalNm": "없는터미널"
+      }
+     ]
+    },
+    "numOfRows": 1000,
+    "pageNo": 1,
+    "totalCount": 1003
+   }
+  }
+ },
+ "SuburbsBusInfoService/getSuberbsBusTrminlList?numOfRows=1000&pageNo=1": {
+  "_http": 401
+ }
+}

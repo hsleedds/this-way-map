@@ -253,3 +253,18 @@
 - 글리프(라틴·그리스·키릴만): `base/fonts/{fontstack}/{start}-{end}.pbf`, fontstack = `Noto Sans Regular` · `Noto Sans Medium`(protomaps/basemaps-assets), 범위 `0-255` … `8192-8447`. 한글은 MapLibre `localIdeographFontFamily` 로 기기에서 그림(CJK 범위 안 올림). 스타일 `glyphs`: `https://hsleedds.github.io/this-way-map/base/fonts/{fontstack}/{range}.pbf`.
 - 화면 표시: 「© OpenStreetMap 기여자 (ODbL)」 (meta `attr`).
 - 만들기 `tools/mbtiles_to_dir.py`(.mbtiles → 폴더, TMS y 뒤집기·gzip 풀기·빈 조각 건너뛰기), 시험 `tests/test_base.py`. gh-pages 올리기 `tools/publish_pages.sh mine out base`(다른 폴더는 그대로).
+
+## 12. 도시 사이 역·터미널 `intercity/stations.json` (12-12, HS 「서울역까지 지하철 → 10:30 KTX(부산 13:12) → 부산역」)
+- 주소: `https://hsleedds.github.io/this-way-map/intercity/stations.json` (기록 `intercity/meta.json`). 달마다 build-tiles 가 다시 만듦.
+- **시간표는 여기 없음**(날짜마다 다름) — 앱이 그날 것을 중계(gil-arrow `thisway-transit`, op `rail_times`·`bus_times`)로 묻고, 중계는 같은 (op, 출발 id, 도착 id, 날짜)를 30분 나눠 씀. 여기는 id·이름·위치만.
+- 모양: `{"v":1,"made":"YYYY-MM-DD","attr":"출처: 국토교통부 TAGO …(공공누리 1유형) · 위치 © OpenStreetMap 기여자 (ODbL)","rail":[…],"exp":[…],"sub":[…]}`
+  - `rail` 기차역: `{"id":"NAT010000","n":"서울","c":"서울특별시","lat":37.5547,"lon":126.9706}` — id = TAGO `nodeid`(열차 시간표 `depPlaceId`·`arrPlaceId` 에 그대로), `c` = TAGO 도시 이름.
+  - `exp` 고속버스 터미널·`sub` 시외버스 터미널: `{"id":"NAEK032","n":"동서울","lat":…,"lon":…}` (+ 받으면 `c`) — id = TAGO `terminalId`.
+  - 위치를 못 찾으면 `lat`·`lon` 없음(앱은 그 역을 「가까운 역」 고르기에서 뺌). 위도·경도 소수 5자리, id 순.
+- 출처: 국토교통부_(TAGO)_열차정보(getCtyCodeList → getCtyAcctoTrainSttnList, 등급 getVhcleKndList) · 고속버스정보(getExpBusTrminlList) · 시외버스정보(getSuberbsBusTrminlList), 모두 `DATA_GO_KR_KEY` + **서비스마다 활용신청**. 안 된 서비스는 meta `need_apply` 에 남기고 그 목록만 비움.
+- 위치 맞추기(OSM 한국 pbf): 기차역 = railway=station|halt 또는 public_transport=station+train=yes(지하철·경전철만인 역 뺌), 터미널 = amenity=bus_station 또는 public_transport=station+bus=yes+이름에 「터미널」. 이름 열쇠는 빈칸·괄호를 빼고 끝말(역·터미널·버스·고속·시외·종합·공용·복합·정류장·정류소)을 하나씩 뗀 것들(「동서울종합터미널」→동서울종합터미널·동서울종합·동서울). TAGO 이름의 가장 자세한 열쇠부터, 여럿이면 덜 뗀 것들끼리 3 km 안에 모여 있을 때만 가운데, 아니면 「여럿」(위치 없음). 이름이 아주 다른 것은 `ALIAS`(서울경부→서울고속버스터미널, 센트럴시티(서울)→센트럴시티터미널 …).
+- `meta.json`: `counts`·`located`·`unlocated`·`how`(exact/short/alias/none/many)·`unmatched`(앞 60개)·`grades`(열차 등급 이름)·`srt_in_grades`·`cols`(오퍼레이션별 첫 행 열 이름)·`calls`·`need_apply`. **첫 실행 뒤 할 일:** `cols` 로 열 이름 확인, `unmatched` 로 ALIAS 늘리기, `grades`·`srt_in_grades` 로 SRT 가 TAGO 에 있는지 확인.
+- 중계 답(앱 ↔ 중계 약속, gil-arrow `supabase/functions/_shared/intercity_rt.mjs` 가 기준):
+  - 요청 `{"op":"rail_times","dep":"NAT010000","arr":"NAT014445","date":"20261212"}` · `{"op":"bus_times","kind":"exp"|"sub","dep":…,"arr":…,"date":…}` — id·날짜만(사람·위치 없음). 날짜는 서울 오늘부터 31일 안.
+  - 답 `{"ok":true,"ttl":1800,"trips":[{"dep":"1030","arr":"1312","ad":0,"g":"KTX","no":"101","fare":59800}],"src":"…"}` — `dep`·`arr` = 시각 HHMM(서울), `ad` = 도착이 다음 날이면 1, `g` = 등급(KTX·SRT·ITX-새마을·무궁화호·우등·일반 …), `no` = 열차 번호(버스는 ""), `fare` = 어른 요금(원, 모르면 0). 출발 순, 최대 150개. 꺼져 있으면 `{"ok":true,"off":true,"trips":[]}`.
+- 화면 표시: 「출처: 국토교통부 TAGO(공공데이터포털) · © OpenStreetMap 기여자」 작게.

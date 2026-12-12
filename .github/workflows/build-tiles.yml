@@ -40,6 +40,7 @@ jobs:
           python3 tests/test_fastexit.py
           python3 tests/test_access.py
           python3 tests/test_poi_std.py
+          python3 tests/test_intercity.py
 
       - name: Download South Korea extract (Geofabrik)
         run: |
@@ -70,6 +71,16 @@ jobs:
           path: /tmp/transit_raw
           key: transit-raw-${{ github.run_id }}
           restore-keys: transit-raw-
+
+      # 도시 사이 역·터미널 intercity/stations.json (기차·고속버스·시외버스, TRANSIT_FORMAT.md 12장, HS 12-12).
+      # TAGO 열차·고속버스·시외버스정보 활용신청 필요 — 안 된 출처는 한 줄 남기고 건너뜀. 위치는 위 한국 pbf 에서 이름으로 찾음.
+      - name: Build intercity stations
+        continue-on-error: true
+        env:
+          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+        run: |
+          python3 tools/build_intercity.py /tmp/osm/kr.osm.pbf --out site --cache /tmp/transit_raw --max-calls 80
+          python3 -c "import json;m=json.load(open('site/intercity/meta.json'));print(json.dumps({k:m.get(k) for k in ('counts','located','grades','srt_in_grades','need_apply','cols')},ensure_ascii=False))" || true
 
       - name: Build transit tiles
         continue-on-error: true
@@ -133,6 +144,8 @@ jobs:
           출처: 공공데이터포털 전국 표준데이터(공공누리 1유형·저작자표시).</p>
           <p>보통 지도 <code>base/{z}/{x}/{y}.mvt</code> (protomaps 스키마 v4, <a href="base/meta.json">meta.json</a>):
           지도 © OpenStreetMap 기여자 (ODbL).</p>
+          <p>도시 사이 역·터미널 <a href="intercity/stations.json">intercity/stations.json</a> (기차역·고속·시외버스 터미널 id·이름·위치):
+          출처: 국토교통부 TAGO(공공데이터포털, 공공누리 1유형) · 위치 © OpenStreetMap 기여자 (ODbL).</p>
           <p>지하철 출구 목록 <a href="exits/kr.tsv">exits/kr.tsv</a> (역 이름·출구 번호·위도·경도, 탭 구분):
           지도 © OpenStreetMap 기여자 (ODbL).</p>
           HTML
@@ -189,6 +202,10 @@ jobs:
             echo '```json'
             cat site/access/meta.json 2>/dev/null || echo '(없음 — 키 확인)'
             echo ""
+            echo '```'
+            echo "## 도시 사이 역·터미널"
+            echo '```json'
+            python3 -c "import json;m=json.load(open('site/intercity/meta.json'));print(json.dumps({k:m.get(k) for k in ('counts','located','grades','srt_in_grades','need_apply','unmatched')},ensure_ascii=False))" 2>/dev/null || echo '(없음 — 키·활용신청 확인)'
             echo '```'
             echo "## 전국 표준데이터 장소"
             echo '```json'

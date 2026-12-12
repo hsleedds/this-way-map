@@ -16,6 +16,7 @@
 - **걷기 접근성 자료(12-12, 아직 실제 실행 전)**: HS 「카카오·네이버·구글 없이 그 수준의 정확도」 → `tools/build_access.py` → `access/seoul.json`(층 `elev`·`lift`·`cross`·`bridge`·`under`·`heat`·`cold` 좌표 배열 + `st_fac` 역 편의시설 객체) + `access/meta.json`(개수·출처별 기록·열 이름). 서울 열린데이터 7개 서비스(SEOUL_OPENAPI_KEY, 한파쉼터 EPSG:5186 → 순수 파이썬 역변환) + 서울교통공사 facility·wksn 6개 오퍼레이션(DATA_GO_KR_KEY, 열 이름 미확인). 출처마다 따로 건너뜀, 출처당 40번·전체 20분. 시험 `tests/test_access.py`(10개, 픽스처 `tests/access_fixture/raw.json`). 워크플로 Build accessibility data(continue-on-error). 형식 TRANSIT_FORMAT.md 9장.
 - **전국 표준데이터 장소 층(12-12, 아직 실제 실행 전)**: HS 「전국 ○○ 표준데이터」 → `tools/build_poi_std.py` → `poi/kr_std.json`(`layers` 14개: bridge·light·park·mobility·pubfac·tour_info·museum·heritage·festival·show·library·meal·health·bike) + `poi/meta.json`(개수·`log.*.cols`·`need_apply`). 보안등은 소수 5자리·20 m 격자 하나, 15 MB 넘으면 `poi/light/{x}/{y}.json`(z13). 엔드포인트 14개 모두 확인(`tn_pubr_public_*_api`), 열 이름은 latitude/longitude·parkNm·fcltyNm·fstvlNm 등 일부만 확인. 데이터셋마다 따로 건너뜀, 보안등 마지막, 전체 25분, 캐시로 이어 받기. 시험 `tests/test_poi_std.py`(10개). 워크플로 Build nationwide POI(continue-on-error). 형식 TRANSIT_FORMAT.md 10장.
 - **보통 지도 base(12-12, HS 「A로 진행」)**: `build-base.yml` — protomaps/basemaps 고정 커밋(Tiles 4.15.2, Planetiler 0.10.2)을 Maven 빌드 → Geofabrik 한국 pbf → `kr.mbtiles` → `tools/mbtiles_to_dir.py` → `base/{z}/{x}/{y}.mvt`(날 MVT, 빈 조각 없음) + `base/meta.json` + 라틴 글리프 `base/fonts/Noto Sans Regular|Medium/{0-255…8192-8447}.pbf`(33개씩). **12-12 첫 실행 29분: z15 판 746 MB라 자동으로 maxzoom 14** → 조각 172,796개 362 MB, gh-pages 전체 535 MB·파일 200,766개. 형식 TRANSIT_FORMAT.md 11장.
+- **도시 사이 역·터미널(12-12, HS 「서울역까지 지하철 → 10:30 KTX → 부산역」, 아직 실제 실행 전)**: `tools/build_intercity.py` → `intercity/stations.json`(`rail`·`exp`·`sub`: TAGO id·이름(·도시)·OSM 위치) + `intercity/meta.json`(개수·위치 찾은 수·`unmatched`·`grades`·`srt_in_grades`·`cols`·`need_apply`). TAGO 열차정보·고속버스정보·시외버스정보(DATA_GO_KR_KEY, 서비스마다 활용신청), 위치는 한국 pbf 의 기차역·버스터미널 이름 맞추기(끝말 떼기 열쇠 + 별칭표 ALIAS, 3 km 넘게 흩어진 같은 이름은 위치 없음). **시간표는 안 만듦** — 앱이 중계(gil-arrow thisway-transit `rail_times`·`bus_times`)로 그날 것을 물음. 시험 `tests/test_intercity.py`(9개, 픽스처 `tests/intercity_fixture/`). 워크플로 Build intercity stations(continue-on-error, 캐시 단계 뒤). 형식·중계 답 TRANSIT_FORMAT.md 12장.
 - 2026-12-07 첫 실행 성공(5분, 메모리 4.7GB): 길 1,853,344개 중 1,764,616개, **조각 27,485개, 817MB**(압축 전) → gh-pages 올림. Pages 켜기는 HS가 설정에서(이 작업 환경은 Pages API 막힘).
 
 ## 확정 결정과 이유
@@ -30,9 +31,10 @@
 ## 실행
 - 매달 3일 18:17 UTC 자동, 또는 Actions → build-tiles → Run workflow. 보통 지도는 매달 3일 21:47 UTC build-base(또는 `gh workflow run build-base.yml -R hsleedds/this-way-map --ref main`, 입력 maxzoom). 순서: 시험 → Geofabrik 한국 pbf 받기·md5 → 조각 → gh-pages 강제 push.
 - Pages: Settings → Pages → gh-pages / root (첫 실행 뒤 한 번).
-- 로컬 시험: `python3 tests/test_base.py` · `python3 tests/test_pipeline.py` · `python3 tests/test_transit.py` · `python3 tests/test_exits.py` · `python3 tests/test_fastxfer.py` · `python3 tests/test_fastexit.py` · `python3 tests/test_access.py` · `python3 tests/test_poi_std.py`(통과하면 transit_vectors.json·fixture 다시 씀)
+- 로컬 시험: `python3 tests/test_base.py` · `python3 tests/test_pipeline.py` · `python3 tests/test_transit.py` · `python3 tests/test_exits.py` · `python3 tests/test_fastxfer.py` · `python3 tests/test_fastexit.py` · `python3 tests/test_access.py` · `python3 tests/test_poi_std.py` · `python3 tests/test_intercity.py`(통과하면 transit_vectors.json·fixture 다시 씀)
 
 ## 다음 할 일
+000. **HS 할 일(12-12 도시 사이): 공공데이터포털에서 같은 계정(DATA_GO_KR_KEY)으로 국토교통부_(TAGO)_열차정보 · 고속버스정보 · 시외버스정보 3개 활용신청.** 다음 build-tiles(매달 3일 자동) 뒤 `intercity/meta.json` 으로 ① `cols` 열 이름 확인(COL_* 맞추기) ② `unmatched` 보고 ALIAS 늘리기 ③ `grades`·`srt_in_grades` 로 SRT 가 TAGO 에 있는지 확인(없으면 SRT 역 수서·동탄·지제는 시간표 없음 → 앱은 코레일 열차만).
 00. **HS 할 일: 공공데이터포털에서 같은 계정(DATA_GO_KR_KEY)으로 표준데이터 Open API 14개 활용신청(자동 승인)** — `https://www.data.go.kr/data/<번호>/openapi.do` → 활용신청: 15025444 육교 · 15017320 보안등 · 15012890 도시공원 · 15028207 교통약자이동지원센터 · 15013117 공공시설개방 · 15013112 관광안내소 · 15017323 박물관미술관 · 15021147 향토유산 · 15013104 문화축제 · 15013106 공연행사 · 15013109 도서관 · 15013107 무료급식소 · 15021137 건강증진센터 · 15017319 자전거대여소. 안 된 것은 meta `need_apply`에 남음. 첫 실행 뒤 `log.*.cols`로 COL_NAME 등 맞추기.
 0. **HS 할 일: 공공데이터포털에서 같은 계정으로 15143841(서울교통공사_편의시설위치정보)·15143843(서울교통공사_교통약자이용정보) 활용신청** — 안 하면 「15143841/15143843 활용신청 필요」 한 줄 남기고 `st_fac`만 빠짐. 첫 실행 뒤 meta `log.*.cols`로 서울교통공사 COL_*·서울 쉼터 열 이름(R_AREA_NM·XCRD/YCRD 등) 맞추고, 앱(세 앱)에 access 층 쓰기.
 1. v2 실제 실행(12-07): 조각 27,485개 **173MB**(v1 817MB의 21%), 7분, 메모리 5.7GB. 세 앱 v1·v2 모두 읽음.
@@ -52,4 +54,4 @@
 ## 아이폰 대응
 - 해당 없음(데이터 저장소). 아이폰 앱도 같은 조각을 씀.
 
-마지막 갱신: 2026-12-12 (보통 지도 base/ protomaps v4, maxzoom 14)
+마지막 갱신: 2026-12-12 (도시 사이 역·터미널 intercity/stations.json 추가) · 그 전: 보통 지도 base/ protomaps v4, maxzoom 14
