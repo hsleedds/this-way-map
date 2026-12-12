@@ -2,6 +2,21 @@
 
 이 문서는 약속(TRANSIT_CONTRACT.md)을 그대로 따르고 자세한 규칙만 더한다. 기준 코드: `tools/build_transit.py`(만들기) · `tools/transit_ref.py`(경로 계산) · 시험 벡터 `tests/transit_vectors.json`.
 
+## 0. 어디서 만드나 (12-13, HS 12-12 22:23 「가능하면 모두 국내서버로」)
+| 층 | 만드는 곳 | 기준 코드 |
+|---|---|---|
+| `transit/routes.json` · `transit/13/…` · `transit/holidays.json` · `transit/meta.json` | 서울 Supabase Edge Function `thisway-data-transit` | 이 저장소 `tools/build_transit.py` 를 옮긴 gil-arrow `supabase/functions/_shared/data_transit.mjs` |
+| `transit/fastxfer.json` | `thisway-data-fastxfer` | `build_fastxfer.py` → `data_fastx.mjs` |
+| `transit/fastexit.json` | `thisway-data-fastexit` | `build_fastexit.py` → `data_fastx.mjs` |
+| `access/seoul.json` · `access/meta.json` | `thisway-data-access` | `build_access.py` → `data_access.mjs` |
+| `poi/kr_std.json` · `poi/meta.json` · `poi/light/…` | `thisway-data-poi` | `build_poi_std.py` → `data_poi.mjs` |
+| `intercity/stations.json` · `intercity/meta.json` | `thisway-data-intercity`(TAGO 목록) + 이 저장소 build-tiles 의 `osm/stations.json`(OSM 위치, `tools/build_osm_stations.py`) | `build_intercity.py` → `data_intercity.mjs` |
+| `tiles/` · `exits/` · `base/` · `osm/` (OSM 자료) | 이 저장소 GitHub Actions(build-tiles·build-base) → 서울 저장소로 옮김 | |
+
+- 공공데이터포털·서울 열린데이터광장 자료는 **GitHub 을 거치지 않음**: 서울 함수가 받고(캐시는 비공개 버킷 `thisway-data-state`), 결과를 공개 버킷 `thisway-map` 의 **같은 경로**에 둠 → 주소 `https://dpuhpcgtkddsxoeinzxp.supabase.co/storage/v1/object/public/thisway-map/<경로>`. 아래 장의 형식은 그대로(옮긴 JS 가 같은 픽스처로 파이썬과 바이트 단위로 같은 파일을 만듦 — gil-arrow `supabase/test/data_builders.test.mjs`).
+- 키: Supabase Edge Function 비밀값 `DATA_GO_KR_KEY` · `SEOUL_OPENAPI_KEY`(이 저장소의 GitHub 비밀값은 더 안 씀). 일정: pg_cron 매일 서울 01~06시 10분마다, 하루 한도·시간 한도면 다음 tick·다음 밤에 이어 받음(자세히 gil-arrow `supabase/README.md`).
+- 파이썬 도구(`tools/build_transit.py` 등)는 **형식·규칙의 기준**으로 남김(시험만 돌림, 실제 호출은 안 함). 규칙을 바꾸면 파이썬·JS 를 같이 바꾸고 gil-arrow `supabase/test/fixtures/data/make_expected.py` 로 정답을 다시 만듦.
+
 ## 1. 파일과 주소
 | 파일 | 내용 | 크기 목표(서울+경기) |
 |---|---|---|
@@ -13,9 +28,9 @@
 | `access/seoul.json` (12-12) | 서울 걷기 접근성(엘리베이터·리프트·횡단보도·육교·지하보도·쉼터·역 편의시설) — 9장, 기록 `access/meta.json` | 약 1~2 MB(횡단보도가 대부분) |
 | `transit/holidays.json` (v1.1) | 공휴일 목록 `{"v":1,"years":[2026,2027],"days":{"YYYY-MM-DD":"이름"}}` — 원본 `data/holidays_kr.json` | 작음 |
 
-- 주소: `https://hsleedds.github.io/this-way-map/transit/...` (걷는 길 조각과 같은 gh-pages). 404 = 자료 없음.
+- 주소: `https://dpuhpcgtkddsxoeinzxp.supabase.co/storage/v1/object/public/thisway-map/transit/...` (예전 gh-pages 와 같은 경로, 0장). 404·400 = 자료 없음.
 - 모든 화면에 「출처: 공공데이터포털·서울 열린데이터광장(공공누리 1유형)」 표시(routes.json `attr`).
-- 달마다 걷는 길 조각과 함께 다시 만듦. 앱은 `made`가 바뀌면 받은 조각을 버리고 다시 받음.
+- 달마다 다시 만듦(서울 1일부터, 0장). 앱은 `made`가 바뀌면 받은 조각을 버리고 다시 받음.
 
 ## 2. id 규칙 (문자열)
 | 머리 | 뜻 | 출처 값 |
@@ -80,7 +95,7 @@
 - 실시간 도착: v1.1에도 없음(HS 서버 결정 전). 자리만 — ride 다리 `board`(S/T 뒤 값)·정류장 `no`로 나중에 조회,
   결과 키 `rt`는 예약(지금 안 씀). 앱은 모르는 키를 무시.
 
-## 6. 출처 (키는 GitHub 비밀값으로만)
+## 6. 출처 (키는 Supabase 비밀값으로만, 0장)
 | 자료 | 주소·동작 | 키 |
 |---|---|---|
 | 서울 버스 노선·경유 정류소 | 공공데이터포털 「서울특별시_노선정보조회 서비스」 `ws.bus.go.kr/api/rest/busRouteInfo/getBusRouteList?strSrch=0…9`, `getStaionByRoute?busRouteId=` (`resultType=json`) | DATA_GO_KR_KEY |
@@ -255,7 +270,8 @@
 - 만들기 `tools/mbtiles_to_dir.py`(.mbtiles → 폴더, TMS y 뒤집기·gzip 풀기·빈 조각 건너뛰기), 시험 `tests/test_base.py`. gh-pages 올리기 `tools/publish_pages.sh mine out base`(다른 폴더는 그대로).
 
 ## 12. 도시 사이 역·터미널 `intercity/stations.json` (12-12, HS 「서울역까지 지하철 → 10:30 KTX(부산 13:12) → 부산역」)
-- 주소: `https://hsleedds.github.io/this-way-map/intercity/stations.json` (기록 `intercity/meta.json`). 달마다 build-tiles 가 다시 만듦.
+- 주소: 서울 저장소 `thisway-map/intercity/stations.json` (기록 `intercity/meta.json`). 서울 함수 `thisway-data-intercity` 가 TAGO 목록을 받고, 위치는 build-tiles 가 만든 `osm/stations.json`(`[["rail"|"bus", 위도, 경도, [이름…]]…]`, OSM 만)으로 같은 규칙으로 맞춤.
+- **12-13: TAGO 열차정보·고속버스정보·시외버스정보 서비스가 「해당 오픈API 서비스가 없거나 폐기됨」(HTTP 400, 코드 12)** — 새 서비스 이름을 찾기 전까지 목록이 비어 파일을 안 씀(시간표 중계 rail_times·bus_times 도 같은 서비스).
 - **시간표는 여기 없음**(날짜마다 다름) — 앱이 그날 것을 중계(gil-arrow `thisway-transit`, op `rail_times`·`bus_times`)로 묻고, 중계는 같은 (op, 출발 id, 도착 id, 날짜)를 30분 나눠 씀. 여기는 id·이름·위치만.
 - 모양: `{"v":1,"made":"YYYY-MM-DD","attr":"출처: 국토교통부 TAGO …(공공누리 1유형) · 위치 © OpenStreetMap 기여자 (ODbL)","rail":[…],"exp":[…],"sub":[…]}`
   - `rail` 기차역: `{"id":"NAT010000","n":"서울","c":"서울특별시","lat":37.5547,"lon":126.9706}` — id = TAGO `nodeid`(열차 시간표 `depPlaceId`·`arrPlaceId` 에 그대로), `c` = TAGO 도시 이름.

@@ -4,6 +4,7 @@
 
 ## 현재 상태
 - **서울 Supabase 저장소로 옮김(12-13, HS 12-12 22:23 「가능하면 모두 국내서버로. 비용 발생해도」, 12-13 00:52 Pro):** 공개 버킷 `thisway-map`(RoundCast 프로젝트, 서울) — 주소 `https://dpuhpcgtkddsxoeinzxp.supabase.co/storage/v1/object/public/thisway-map/<층>/…`(폴더 모양은 gh-pages 와 같음, `sync.json` = 층마다 마지막 tag·시각·파일 수). 앱(갤럭시)은 12-13부터 여기서만 받음. 첫 옮기기 sync-pages(gh-pages 그대로) 완료. 끌어오기 방식: `tools/sync_pack.py`(tar.gz 조각, 1,200개·40 MB 이하, 층 meta.json 은 마지막) → `tools/sync_supabase.sh`(이 저장소 Release `sync-<run_id>-<attempt>`에 올림 → Edge Function `thisway-map-sync` 조각마다 부름, 동시에 4개 → 끝나면 sync.json → sync-* Release 모두 지움). 함수는 **GitHub Actions OIDC 토큰**(aud `thisway-map-sync`, 이 저장소 main, workflow_dispatch·schedule·push)으로 확인 — 비밀값 없음, Supabase 키는 Supabase 밖으로 안 나감. build-tiles(tiles·transit·exits·access·poi·intercity)·build-base(base) 가 만든 뒤 자동으로 옮김(permissions `id-token: write`).
+- **공공데이터는 서울에서 만듦(12-13, HS 12-12 22:23):** transit·빠른 환승/하차·access·poi·intercity 는 이제 **서울 Supabase Edge Function `thisway-data-*`**(gil-arrow `supabase/functions/`, 파이썬 도구를 그대로 옮긴 JS, 같은 픽스처로 바이트 단위 같음)가 받아 버킷 `thisway-map` 에 둠 — build-tiles 에서 공공데이터 단계(대중교통·빠른 환승/하차·접근성·전국 장소·도시 사이)와 DATA_GO_KR_KEY·SEOUL_OPENAPI_KEY 사용을 뺌. build-tiles 는 OSM 만: tiles·exits·**osm/stations.json**(새 `tools/build_osm_stations.py`, 도시 사이 위치 맞추기용 기차역·버스터미널 목록) → 서울로 옮김. 형식·어디서 만드나 `docs/TRANSIT_FORMAT.md` 0장. 파이썬 도구는 규칙 기준으로 남김(시험만). gh-pages 의 옛 공공데이터 파일은 다음 build-tiles 때 빠짐(올리기가 site 전체를 새로 씀). 빠른 환승 CSV(`data/fastxfer_20261113.csv`)는 서울 함수가 고정 커밋 0bc5a15 에서 한 번 받아 비공개 버킷에 둠 — HS 확인 뒤 이 저장소에서 지워도 됨(지우면 파이썬 CSV 시험도 함께 정리).
 - 도구 완성: `tools/build_tiles.py`(OSM pbf → z14 JSON 조각), `tools/route_ref.py`(기준 경로 계산기), `tests/`(시험 14개 + 공용 경로 시험 vectors.json 6문제 — 갤럭시·아이폰·웹 구현이 모두 일치).
 - **대중교통 조각 v1(12-07, 아직 실제 실행 전)**: `tools/build_transit.py`(공공데이터 → `transit/routes.json` + `transit/13/{x}/{y}.json`), `tools/transit_ref.py`(배차 기반 RAPTOR 기준 계산기), `tests/test_transit.py`(시험 19개, 가짜 API 응답 `tests/transit_fixture/raw.json`) + 공용 벡터 `tests/transit_vectors.json`(11문제, 네트워크 `tests/transit_fixture/transit/`). 형식 약속 `docs/TRANSIT_CONTRACT.md`(관리자 창) · 자세히 `docs/TRANSIT_FORMAT.md`. 출처 표시 「출처: 공공데이터포털·서울 열린데이터광장(공공누리 1유형)」 필수.
 - **지역: 지금은 서울만(HS 12-08 01:53 「일단 서울만으로 하자」)** — `--tago-prefix` 기본 비움(경기 31 등은 나중에). 지방·도시 간(KTX·SRT·고속·시외버스) 계획은 SPEC에 적어 두고 보류.
@@ -32,11 +33,13 @@
 
 ## 실행
 - 서울 저장소로 다시 옮기기만: Actions → sync-pages → Run workflow(입력 layers, gh-pages 내용 그대로) 또는 `gh workflow run sync-pages.yml -R hsleedds/this-way-map --ref main -f layers="tiles transit"`. 함수 고치기·배포는 hsleedds/this-way `supabase/functions/thisway-map-sync`(시험 `node supabase/test/map_sync.test.mjs`).
+- 공공데이터 층 다시 만들기: Supabase SQL `select public.thisway_data_kick('thisway-data-transit', '{"restart":true}');`(gil-arrow `supabase/README.md`).
 - 매달 3일 18:17 UTC 자동, 또는 Actions → build-tiles → Run workflow. 보통 지도는 매달 3일 21:47 UTC build-base(또는 `gh workflow run build-base.yml -R hsleedds/this-way-map --ref main`, 입력 maxzoom). 순서: 시험 → Geofabrik 한국 pbf 받기·md5 → 조각 → gh-pages 강제 push.
 - Pages: Settings → Pages → gh-pages / root (첫 실행 뒤 한 번).
 - 로컬 시험: `python3 tests/test_base.py` · `python3 tests/test_pipeline.py` · `python3 tests/test_transit.py` · `python3 tests/test_exits.py` · `python3 tests/test_fastxfer.py` · `python3 tests/test_fastexit.py` · `python3 tests/test_access.py` · `python3 tests/test_poi_std.py` · `python3 tests/test_intercity.py`(통과하면 transit_vectors.json·fixture 다시 씀)
 
 ## 다음 할 일
+0000. **HS 할 일(12-13 국내 서버):** Supabase 비밀값에 `SEOUL_OPENAPI_KEY` 넣기(https://supabase.com/dashboard/project/dpuhpcgtkddsxoeinzxp/functions/secrets) — 없으면 지하철·서울 열린데이터 층이 안 만들어짐. 이 저장소 GitHub 비밀값 DATA_GO_KR_KEY·SEOUL_OPENAPI_KEY 는 이제 안 씀(지워도 됨). TAGO 열차·고속·시외 서비스 「폐기됨」 → 새 서비스 찾기.
 000. **HS 할 일(12-12 도시 사이): 공공데이터포털에서 같은 계정(DATA_GO_KR_KEY)으로 국토교통부_(TAGO)_열차정보 · 고속버스정보 · 시외버스정보 3개 활용신청.** 다음 build-tiles(매달 3일 자동) 뒤 `intercity/meta.json` 으로 ① `cols` 열 이름 확인(COL_* 맞추기) ② `unmatched` 보고 ALIAS 늘리기 ③ `grades`·`srt_in_grades` 로 SRT 가 TAGO 에 있는지 확인(없으면 SRT 역 수서·동탄·지제는 시간표 없음 → 앱은 코레일 열차만).
 00. **HS 할 일: 공공데이터포털에서 같은 계정(DATA_GO_KR_KEY)으로 표준데이터 Open API 14개 활용신청(자동 승인)** — `https://www.data.go.kr/data/<번호>/openapi.do` → 활용신청: 15025444 육교 · 15017320 보안등 · 15012890 도시공원 · 15028207 교통약자이동지원센터 · 15013117 공공시설개방 · 15013112 관광안내소 · 15017323 박물관미술관 · 15021147 향토유산 · 15013104 문화축제 · 15013106 공연행사 · 15013109 도서관 · 15013107 무료급식소 · 15021137 건강증진센터 · 15017319 자전거대여소. 안 된 것은 meta `need_apply`에 남음. 첫 실행 뒤 `log.*.cols`로 COL_NAME 등 맞추기.
 0. **HS 할 일: 공공데이터포털에서 같은 계정으로 15143841(서울교통공사_편의시설위치정보)·15143843(서울교통공사_교통약자이용정보) 활용신청** — 안 하면 「15143841/15143843 활용신청 필요」 한 줄 남기고 `st_fac`만 빠짐. 첫 실행 뒤 meta `log.*.cols`로 서울교통공사 COL_*·서울 쉼터 열 이름(R_AREA_NM·XCRD/YCRD 등) 맞추고, 앱(세 앱)에 access 층 쓰기.
@@ -59,4 +62,4 @@
 ## 아이폰 대응
 - 해당 없음(데이터 저장소). 아이폰 앱도 같은 조각을 씀.
 
-마지막 갱신: 2026-12-13 (서울 Supabase 저장소 thisway-map 으로 옮김) · 그 전: 2026-12-12 (도시 사이 역·터미널 intercity/stations.json 추가) · 그 전: 보통 지도 base/ protomaps v4, maxzoom 14
+마지막 갱신: 2026-12-13 (공공데이터는 서울 thisway-data-* · osm/stations.json · 서울 Supabase 저장소 thisway-map 으로 옮김) · 그 전: 2026-12-12 (도시 사이 역·터미널 intercity/stations.json 추가) · 그 전: 보통 지도 base/ protomaps v4, maxzoom 14
