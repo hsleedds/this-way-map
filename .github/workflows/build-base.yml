@@ -16,6 +16,7 @@ on:
 
 permissions:
   contents: write
+  id-token: write   # 서울 Supabase 옮기기 (thisway-map-sync 가 GitHub OIDC 로 확인)
 
 # build-tiles 와 같은 묶음 → 둘이 동시에 gh-pages 를 고치지 않음
 concurrency:
@@ -120,6 +121,13 @@ jobs:
         run: |
           export COMMIT_MSG="base $(date -u +%Y-%m-%d) protomaps v4 from Geofabrik south-korea-latest"
           bash tools/publish_pages.sh mine out base
+
+      # 서울 Supabase 저장소(thisway-map)의 base/ 로 옮기기 (HS 12-12 22:23 「모두 국내서버로」) — 앱은 여기서 받음.
+      - name: Sync base/ to Supabase (Seoul)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SYNC_SOURCE: "protomaps v4 from Geofabrik south-korea-latest"
+        run: bash tools/sync_supabase.sh out base
 
       - name: Summary
         run: |
