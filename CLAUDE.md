@@ -1,8 +1,9 @@
 # this-way-map — 핸드오프 파일
 
-이쪽이에요(This Way)·여행 앱이 쓰는 **무료 걷는 길 지도 조각**을 만들어 GitHub Pages로 내보내는 공개 저장소. 앱 코드는 비공개 저장소 hsleedds/this-way.
+이쪽이에요(This Way)·여행 앱이 쓰는 **무료 걷는 길 지도 조각**과 공공 자료를 만들어 **서울 Supabase 저장소(thisway-map)**로 내보내는 공개 저장소(gh-pages 는 HS 확인 뒤 지움). 앱 코드는 비공개 저장소 hsleedds/this-way.
 
 ## 현재 상태
+- **서울 Supabase 저장소로 옮김(12-13, HS 12-12 22:23 「가능하면 모두 국내서버로. 비용 발생해도」, 12-13 00:52 Pro):** 공개 버킷 `thisway-map`(RoundCast 프로젝트, 서울) — 주소 `https://dpuhpcgtkddsxoeinzxp.supabase.co/storage/v1/object/public/thisway-map/<층>/…`(폴더 모양은 gh-pages 와 같음, `sync.json` = 층마다 마지막 tag·시각·파일 수). 앱(갤럭시)은 12-13부터 여기서만 받음. 첫 옮기기 sync-pages(gh-pages 그대로) 완료. 끌어오기 방식: `tools/sync_pack.py`(tar.gz 조각, 1,200개·40 MB 이하, 층 meta.json 은 마지막) → `tools/sync_supabase.sh`(이 저장소 Release `sync-<run_id>-<attempt>`에 올림 → Edge Function `thisway-map-sync` 조각마다 부름, 동시에 4개 → 끝나면 sync.json → sync-* Release 모두 지움). 함수는 **GitHub Actions OIDC 토큰**(aud `thisway-map-sync`, 이 저장소 main, workflow_dispatch·schedule·push)으로 확인 — 비밀값 없음, Supabase 키는 Supabase 밖으로 안 나감. build-tiles(tiles·transit·exits·access·poi·intercity)·build-base(base) 가 만든 뒤 자동으로 옮김(permissions `id-token: write`).
 - 도구 완성: `tools/build_tiles.py`(OSM pbf → z14 JSON 조각), `tools/route_ref.py`(기준 경로 계산기), `tests/`(시험 14개 + 공용 경로 시험 vectors.json 6문제 — 갤럭시·아이폰·웹 구현이 모두 일치).
 - **대중교통 조각 v1(12-07, 아직 실제 실행 전)**: `tools/build_transit.py`(공공데이터 → `transit/routes.json` + `transit/13/{x}/{y}.json`), `tools/transit_ref.py`(배차 기반 RAPTOR 기준 계산기), `tests/test_transit.py`(시험 19개, 가짜 API 응답 `tests/transit_fixture/raw.json`) + 공용 벡터 `tests/transit_vectors.json`(11문제, 네트워크 `tests/transit_fixture/transit/`). 형식 약속 `docs/TRANSIT_CONTRACT.md`(관리자 창) · 자세히 `docs/TRANSIT_FORMAT.md`. 출처 표시 「출처: 공공데이터포털·서울 열린데이터광장(공공누리 1유형)」 필수.
 - **지역: 지금은 서울만(HS 12-08 01:53 「일단 서울만으로 하자」)** — `--tago-prefix` 기본 비움(경기 31 등은 나중에). 지방·도시 간(KTX·SRT·고속·시외버스) 계획은 SPEC에 적어 두고 보류.
@@ -20,15 +21,17 @@
 - 2026-12-07 첫 실행 성공(5분, 메모리 4.7GB): 길 1,853,344개 중 1,764,616개, **조각 27,485개, 817MB**(압축 전) → gh-pages 올림. Pages 켜기는 HS가 설정에서(이 작업 환경은 Pages API 막힘).
 
 ## 확정 결정과 이유
-- 공개 저장소: 무료 계정 Pages는 공개만 가능, ODbL(가공 조각 공개) 조건 충족. 비밀 키·개인정보 없음.
+- **배포처 = 서울 Supabase 저장소 thisway-map (HS 12-12 22:23 「모두 국내서버로」).** GitHub Pages(미국)는 HS 확인 뒤 지움 — 그때 두 워크플로의 「Publish to gh-pages」 단계와 `tools/publish_pages.sh` 를 뺌(지금은 둘 다 올림). 해외 부분으로 남은 것: GitHub Actions 가 OSM 층을 만듦(만든 결과만 서울로).
+- 공개 저장소: ODbL(가공 조각 공개) 조건 충족. 비밀 키·개인정보 없음.
 - 조각 형식 **v2**(12-07 HS 「줄이는 방법을 쓰자」): `{"v":2,"z","x","y","c":[좌표 E6 차분],"s":[[i,osmId]],"w":[[kind,flags,[번호 차분]]]}`, 경계 노드만 OSM id, 나머지 id = -(10+((x<<14|y)<<20)+i), 모양 노드 1.5 m 안 제거(DP). 풀기 규칙 `decode_tile`(build_tiles.py 맨 위). 앱은 v1·v2 둘 다 읽음. 경로 규칙은 `tools/route_ref.py` 맨 위.
-- 조각 주소: https://hsleedds.github.io/this-way-map/tiles/14/{x}/{y}.json , 저작권 표시 「지도 © OpenStreetMap 기여자」 필수.
+- 조각 주소: https://dpuhpcgtkddsxoeinzxp.supabase.co/storage/v1/object/public/thisway-map/tiles/14/{x}/{y}.json (예전 Pages 주소 hsleedds.github.io/this-way-map/… 와 같은 모양), 저작권 표시 「지도 © OpenStreetMap 기여자」 필수.
 - 출구 목록 주소: https://hsleedds.github.io/this-way-map/exits/kr.tsv (앱이 한 번 받음), 같은 「지도 © OpenStreetMap 기여자 (ODbL)」 표시.
 - 여행 앱 자체 관광지 DB는 여기에 섞지 않음(ODbL 공유 조건).
 - 보통 지도 = Protomaps basemap 스키마 v4(OpenMapTiles 아님), 주소 https://hsleedds.github.io/this-way-map/base/{z}/{x}/{y}.mvt , 큰 .pmtiles 파일 하나 대신 폴더(저장소 파일 100 MB 한도). base/ 650 MB 넘으면 z15 빼기(사이트 1 GB 한도). 한글 글자는 기기(MapLibre localIdeographFontFamily), 표시 「© OpenStreetMap 기여자 (ODbL)」.
 - gh-pages 는 두 워크플로가 나눠 씀: `tools/publish_pages.sh` — build-tiles 는 `all-but site base`(base/ 남김), build-base 는 `mine out base`(base/ 만). 깊이 1로 받아 orphan 커밋 force-with-lease, concurrency 묶음 `gh-pages-publish`.
 
 ## 실행
+- 서울 저장소로 다시 옮기기만: Actions → sync-pages → Run workflow(입력 layers, gh-pages 내용 그대로) 또는 `gh workflow run sync-pages.yml -R hsleedds/this-way-map --ref main -f layers="tiles transit"`. 함수 고치기·배포는 hsleedds/this-way `supabase/functions/thisway-map-sync`(시험 `node supabase/test/map_sync.test.mjs`).
 - 매달 3일 18:17 UTC 자동, 또는 Actions → build-tiles → Run workflow. 보통 지도는 매달 3일 21:47 UTC build-base(또는 `gh workflow run build-base.yml -R hsleedds/this-way-map --ref main`, 입력 maxzoom). 순서: 시험 → Geofabrik 한국 pbf 받기·md5 → 조각 → gh-pages 강제 push.
 - Pages: Settings → Pages → gh-pages / root (첫 실행 뒤 한 번).
 - 로컬 시험: `python3 tests/test_base.py` · `python3 tests/test_pipeline.py` · `python3 tests/test_transit.py` · `python3 tests/test_exits.py` · `python3 tests/test_fastxfer.py` · `python3 tests/test_fastexit.py` · `python3 tests/test_access.py` · `python3 tests/test_poi_std.py` · `python3 tests/test_intercity.py`(통과하면 transit_vectors.json·fixture 다시 씀)
@@ -43,6 +46,8 @@
 4. 대중교통: 키 넣고 첫 실행 → meta.json 크기·호출 수·오류 확인, 지하철 노선 순서(외부코드 어림) 눈으로 확인, 지하철 실제 시간표로 배차 바꾸기, 출구(엘리베이터) `ex` 붙이기, 부산 등 지역 넓히기.
 
 ## 주의
+- **서울 저장소 비용(Pro):** 저장 약 0.55 GB(포함 100 GB 안), **내보내기(egress)** 포함 250 GB/월 넘으면 GB당 요금 — 앱 사용자가 늘면 대시보드 Usage 확인. 조각 캐시 7일·목록 1시간(cache-control). 함수 요청마다 CPU 2초·메모리 256 MB 한도 → 조각 묶음은 1,200개·40 MB 이하로(546 WORKER_RESOURCE_LIMIT 가 가끔 나오나 다시 부르면 됨).
+- 옮기기는 덮어쓰기(upsert)만 — 새 판에서 없어진 파일은 저장소에 남음(지울 땐 HS 확인).
 - Pages 사이트 권장 한도 약 1GB(12-12 지금 535 MB — base 362 MB + 걷는 길 등). build-tiles 의 올리기 단계를 옛 방식(새로 init 해 force push)으로 되돌리면 base/ 가 지워짐. 넘으면 나라별 저장소 또는 Cloudflare R2.
 - 대중교통 규칙(운행일·공휴일·출구)을 바꾸면 세 앱과 transit_vectors.json 함께.
 - 조각 규칙을 바꾸면 세 앱(this-way android/ios/web)과 vectors.json을 함께 바꿀 것. 대중교통 형식은 관리자 창 약속(TRANSIT_CONTRACT.md)이 먼저.
@@ -54,4 +59,4 @@
 ## 아이폰 대응
 - 해당 없음(데이터 저장소). 아이폰 앱도 같은 조각을 씀.
 
-마지막 갱신: 2026-12-12 (도시 사이 역·터미널 intercity/stations.json 추가) · 그 전: 보통 지도 base/ protomaps v4, maxzoom 14
+마지막 갱신: 2026-12-13 (서울 Supabase 저장소 thisway-map 으로 옮김) · 그 전: 2026-12-12 (도시 사이 역·터미널 intercity/stations.json 추가) · 그 전: 보통 지도 base/ protomaps v4, maxzoom 14

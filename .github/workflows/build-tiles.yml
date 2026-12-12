@@ -42,6 +42,7 @@ jobs:
           python3 tests/test_access.py
           python3 tests/test_poi_std.py
           python3 tests/test_intercity.py
+          python3 tools/build_osm_stations.py tests/intercity_fixture/fixture.osm --out /tmp/osmtest
 
       - name: Download South Korea extract (Geofabrik)
         run: |
@@ -65,67 +66,15 @@ jobs:
           python3 tools/build_exits.py /tmp/osm/kr.osm.pbf --out site --source "$SRC"
           head -6 site/exits/kr.tsv
 
-      # 대중교통 조각 (docs/TRANSIT_FORMAT.md). 키가 없거나 실패해도 걷는 길 조각은 그대로 올라감.
-      - name: Cache transit API responses (같은 달 다시 실행할 때 호출 아끼기)
-        uses: actions/cache@v4
-        with:
-          path: /tmp/transit_raw
-          key: transit-raw-${{ github.run_id }}
-          restore-keys: transit-raw-
-
-      # 도시 사이 역·터미널 intercity/stations.json (기차·고속버스·시외버스, TRANSIT_FORMAT.md 12장, HS 12-12).
-      # TAGO 열차·고속버스·시외버스정보 활용신청 필요 — 안 된 출처는 한 줄 남기고 건너뜀. 위치는 위 한국 pbf 에서 이름으로 찾음.
-      - name: Build intercity stations
+      # 도시 사이 역·터미널 위치 맞추기용 OSM 기차역·버스터미널 목록 osm/stations.json (OSM 자료만).
+      # TAGO 목록(공공데이터)은 서울 Supabase 함수 thisway-data-intercity 가 받아 이 목록과 짝을 지음(HS 12-12 22:23 「모두 국내서버로」).
+      - name: Build OSM station list
         continue-on-error: true
-        env:
-          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
-        run: |
-          python3 tools/build_intercity.py /tmp/osm/kr.osm.pbf --out site --cache /tmp/transit_raw --max-calls 80
-          python3 -c "import json;m=json.load(open('site/intercity/meta.json'));print(json.dumps({k:m.get(k) for k in ('counts','located','grades','srt_in_grades','need_apply','cols')},ensure_ascii=False))" || true
+        run: python3 tools/build_osm_stations.py /tmp/osm/kr.osm.pbf --out site
 
-      - name: Build transit tiles
-        continue-on-error: true
-        env:
-          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
-          SEOUL_OPENAPI_KEY: ${{ secrets.SEOUL_OPENAPI_KEY }}
-        run: |
-          # 지난달 응답은 버림(달마다 새로 받기)
-          find /tmp/transit_raw -name '*.json' -mtime +20 -delete 2>/dev/null || true
-          python3 tools/build_transit.py --out site --cache /tmp/transit_raw --max-calls 9000
-
-      # 지하철 빠른 환승(몇 번째 칸·몇 번 문) transit/fastxfer.json — 국토교통부 15151816 OpenAPI 활용신청 필요.
-      # 키가 없거나 미신청이면 저장소 data/fastxfer_20261113.csv(HS 12-12)를 씀. 실패해도 나머지는 그대로 올라감.
-      - name: Build subway fast transfer
-        continue-on-error: true
-        env:
-          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
-        run: python3 tools/build_fastxfer.py --out site --cache /tmp/transit_raw --max-calls 10
-
-      # 지하철 빠른 하차(내릴 역 계단·에스컬레이터·엘리베이터에 가까운 칸·문) transit/fastexit.json — 서울교통공사 15143840 활용신청 필요.
-      # 오퍼레이션 /getFstExit(12-12 확인), 첫 행 열 이름을 로그에 남김. 키가 없거나 미신청이면 한 줄 남기고 건너뜀.
-      - name: Build subway fast exit
-        continue-on-error: true
-        env:
-          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
-        run: python3 tools/build_fastexit.py --out site --cache /tmp/transit_raw --max-calls 20
-
-      # 서울 걷기 접근성 자료 access/seoul.json (엘리베이터·리프트·횡단보도·육교·지하보도·무더위/한파 쉼터·역 편의시설).
-      # 서울 열린데이터(SEOUL_OPENAPI_KEY) + 서울교통공사 15143841·15143843(DATA_GO_KR_KEY, 활용신청 필요). 출처마다 따로 건너뜀, 전체 20분 한도.
-      - name: Build accessibility data
-        continue-on-error: true
-        env:
-          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
-          SEOUL_OPENAPI_KEY: ${{ secrets.SEOUL_OPENAPI_KEY }}
-        run: python3 tools/build_access.py --out site --cache /tmp/transit_raw --max-calls 40
-
-      # 전국 표준데이터 장소 층 poi/kr_std.json (육교·보안등·도시공원·교통약자이동지원센터·공공시설개방·관광안내소·박물관미술관·
-      # 향토유산·문화축제·공연행사·도서관·무료급식소·건강증진센터·자전거대여소). DATA_GO_KR_KEY, 데이터셋마다 활용신청 필요 —
-      # 안 된 것은 「<번호> 활용신청 필요」 한 줄 남기고 건너뜀. 보안등은 마지막(남은 시간만큼, 캐시로 다음 실행이 이어 받음), 전체 25분.
-      - name: Build nationwide POI (standard data)
-        continue-on-error: true
-        env:
-          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
-        run: python3 tools/build_poi_std.py --out site --cache /tmp/transit_raw --max-calls 60 --light-calls 2500
+      # 공공데이터(대중교통·빠른 환승/하차·접근성·전국 장소·도시 사이 TAGO)는 여기서 받지 않음 — 서울 Supabase 의
+      # Edge Function thisway-data-{transit,fastxfer,fastexit,access,poi,intercity}(pg_cron, 매달 서울 3~9일 새벽)가 받아 만들고 버킷 thisway-map 에 둠.
+      # (DATA_GO_KR_KEY·SEOUL_OPENAPI_KEY 는 이 저장소에서 더 쓰지 않음)
 
       - name: Prepare site
         run: |
@@ -135,18 +84,10 @@ jobs:
           <p>이쪽이에요 / This Way 걷는 길 지도 조각. 형식: <code>tiles/14/{x}/{y}.json</code>, 정보: <a href="tiles/meta.json">meta.json</a>.</p>
           <p>Map data © OpenStreetMap contributors, available under the
           <a href="https://www.openstreetmap.org/copyright">Open Database License (ODbL)</a>.</p>
-          <p>대중교통 조각 <code>transit/routes.json</code>, <code>transit/13/{x}/{y}.json</code>:
-          출처: 공공데이터포털·서울 열린데이터광장(공공누리 1유형).</p>
-          <p>지하철 빠른 환승 <code>transit/fastxfer.json</code>: 출처 국토교통부_철도역 빠른 환승 정보(공공데이터포털).</p>
-          <p>지하철 빠른 하차 <code>transit/fastexit.json</code>: 출처 서울교통공사_빠른하차정보(공공데이터포털).</p>
-          <p>걷기 접근성 <a href="access/seoul.json">access/seoul.json</a>:
-          출처: 서울 열린데이터광장·서울교통공사(공공데이터포털), 공공누리 1유형.</p>
-          <p>전국 장소 층 <a href="poi/kr_std.json">poi/kr_std.json</a> (육교·보안등·도시공원·교통약자이동지원센터·공공시설개방·관광안내소·박물관미술관·향토유산·문화축제·공연행사·도서관·무료급식소·건강증진센터·자전거대여소):
-          출처: 공공데이터포털 전국 표준데이터(공공누리 1유형·저작자표시).</p>
           <p>보통 지도 <code>base/{z}/{x}/{y}.mvt</code> (protomaps 스키마 v4, <a href="base/meta.json">meta.json</a>):
           지도 © OpenStreetMap 기여자 (ODbL).</p>
-          <p>도시 사이 역·터미널 <a href="intercity/stations.json">intercity/stations.json</a> (기차역·고속·시외버스 터미널 id·이름·위치):
-          출처: 국토교통부 TAGO(공공데이터포털, 공공누리 1유형) · 위치 © OpenStreetMap 기여자 (ODbL).</p>
+          <p>기차역·버스터미널 목록 <a href="osm/stations.json">osm/stations.json</a> (이름·위치, 도시 사이 짝 맞추기용): 지도 © OpenStreetMap 기여자 (ODbL).</p>
+          <p>공공데이터(대중교통·접근성·전국 장소·도시 사이)는 서울 저장소에서만 만들고 둡니다.</p>
           <p>지하철 출구 목록 <a href="exits/kr.tsv">exits/kr.tsv</a> (역 이름·출구 번호·위도·경도, 탭 구분):
           지도 © OpenStreetMap 기여자 (ODbL).</p>
           HTML
@@ -166,7 +107,7 @@ jobs:
           SYNC_SOURCE: ${{ env.SRC }}
         run: |
           LAYERS=""
-          for l in tiles transit exits access poi intercity; do
+          for l in tiles exits osm; do
             if [ -d "site/$l" ]; then LAYERS="$LAYERS $l"; fi
           done
           bash tools/sync_supabase.sh site $LAYERS
@@ -199,30 +140,8 @@ jobs:
               echo "(없음 — Build subway exits 단계 확인)"
             fi
             echo ""
-            echo "## 대중교통 조각"
-            echo '```json'
-            cat site/transit/meta.json 2>/dev/null || echo '(없음 — 키 확인)'
+            echo "## OSM 기차역·버스터미널 (osm/stations.json)"
+            python3 -c "import json;p=json.load(open('site/osm/stations.json'))['places'];print('rail', sum(1 for x in p if x[0]=='rail'), '· bus', sum(1 for x in p if x[0]=='bus'))" 2>/dev/null || echo '(없음 — Build OSM station list 단계 확인)'
             echo ""
-            echo '```'
-            echo "## 지하철 빠른 환승"
-            echo ""
-            if [ -f site/transit/fastxfer.json ]; then
-              echo "transit/fastxfer.json $(python3 -c "import json;print(len(json.load(open('site/transit/fastxfer.json'))['rows']))")행, $(numfmt --to=iec $(stat -c%s site/transit/fastxfer.json))"
-            else
-              echo "(없음 — DATA_GO_KR_KEY·15151816 활용신청 확인)"
-            fi
-            echo ""
-            echo "## 걷기 접근성"
-            echo '```json'
-            cat site/access/meta.json 2>/dev/null || echo '(없음 — 키 확인)'
-            echo ""
-            echo '```'
-            echo "## 도시 사이 역·터미널"
-            echo '```json'
-            python3 -c "import json;m=json.load(open('site/intercity/meta.json'));print(json.dumps({k:m.get(k) for k in ('counts','located','grades','srt_in_grades','need_apply','unmatched')},ensure_ascii=False))" 2>/dev/null || echo '(없음 — 키·활용신청 확인)'
-            echo '```'
-            echo "## 전국 표준데이터 장소"
-            echo '```json'
-            python3 -c "import json;m=json.load(open('site/poi/meta.json'));print(json.dumps({k:m.get(k) for k in ('counts','need_apply','bytes','light_tiles')},ensure_ascii=False))" 2>/dev/null || echo '(없음 — 키 확인)'
-            echo '```'
+            echo "공공데이터 층(transit·access·poi·intercity)은 서울 Supabase thisway-data-* 함수가 만듦 — 상태는 버킷 thisway-map 의 각 meta.json."
           } >> "$GITHUB_STEP_SUMMARY"
