@@ -1,5 +1,6 @@
 # 이쪽이에요 / This Way — 걷는 길 지도 조각 만들기 (공개 저장소 hsleedds/this-way-map 용)
-# 매달 Geofabrik 한국 데이터를 받아 조각을 만들고, gh-pages 가지에 (이력 없이) 덮어 올린다.
+# 매달 Geofabrik 한국 데이터를 받아 조각을 만들고, gh-pages 가지에 (이력 없이) 올린다.
+# 보통 지도 base/ 는 build-base 가 만드므로 그대로 남긴다(tools/publish_pages.sh all-but).
 # → https://hsleedds.github.io/this-way-map/tiles/14/{x}/{y}.json
 name: build-tiles
 
@@ -11,8 +12,9 @@ on:
 permissions:
   contents: write
 
+# build-base 와 같은 묶음 → 둘이 동시에 gh-pages 를 고치지 않음
 concurrency:
-  group: build-tiles
+  group: gh-pages-publish
   cancel-in-progress: false
 
 jobs:
@@ -129,19 +131,18 @@ jobs:
           출처: 서울 열린데이터광장·서울교통공사(공공데이터포털), 공공누리 1유형.</p>
           <p>전국 장소 층 <a href="poi/kr_std.json">poi/kr_std.json</a> (육교·보안등·도시공원·교통약자이동지원센터·공공시설개방·관광안내소·박물관미술관·향토유산·문화축제·공연행사·도서관·무료급식소·건강증진센터·자전거대여소):
           출처: 공공데이터포털 전국 표준데이터(공공누리 1유형·저작자표시).</p>
+          <p>보통 지도 <code>base/{z}/{x}/{y}.mvt</code> (protomaps 스키마 v4, <a href="base/meta.json">meta.json</a>):
+          지도 © OpenStreetMap 기여자 (ODbL).</p>
           <p>지하철 출구 목록 <a href="exits/kr.tsv">exits/kr.tsv</a> (역 이름·출구 번호·위도·경도, 탭 구분):
           지도 © OpenStreetMap 기여자 (ODbL).</p>
           HTML
 
-      - name: Publish to gh-pages (orphan, force push)
+      - name: Publish to gh-pages (orphan, base/ 는 남김)
+        env:
+          GH_PUSH_URL: https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git
         run: |
-          cd site
-          git init -q -b gh-pages
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
-          git commit -q -m "tiles $(date -u +%Y-%m-%d) from Geofabrik south-korea-latest"
-          git push -q --force "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" gh-pages
+          export COMMIT_MSG="tiles $(date -u +%Y-%m-%d) from Geofabrik south-korea-latest"
+          bash tools/publish_pages.sh all-but site base
 
       - name: Summary
         run: |

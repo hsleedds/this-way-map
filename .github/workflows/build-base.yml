@@ -1,0 +1,144 @@
+# 이쪽이에요 / This Way — 보통 지도(base) 벡터 조각 만들기 (HS 12-12 「A로 진행」)
+# OSM(Geofabrik 한국) → Planetiler protomaps basemap 프로필(스키마 v4) → .mbtiles → base/{z}/{x}/{y}.mvt
+# → gh-pages 의 base/ 만 바꿔 올림(다른 폴더는 그대로). 카카오·네이버·구글·외부 조각 서버 없음.
+# → https://hsleedds.github.io/this-way-map/base/{z}/{x}/{y}.mvt , base/meta.json , base/fonts/{fontstack}/{range}.pbf
+name: build-base
+
+on:
+  schedule:
+    - cron: "47 21 3 * *"   # 매달 3일 21:47 UTC (build-tiles 3시간 반 뒤, 한국 4일 아침 6:47)
+  workflow_dispatch:
+    inputs:
+      maxzoom:
+        description: "최대 줌 (기본 15, base/ 가 650MB 넘으면 자동으로 14)"
+        required: false
+        default: "15"
+
+permissions:
+  contents: write
+
+# build-tiles 와 같은 묶음 → 둘이 동시에 gh-pages 를 고치지 않음
+concurrency:
+  group: gh-pages-publish
+  cancel-in-progress: false
+
+env:
+  # protomaps/basemaps 고정 커밋 (Tiles 4.15.2, 스키마 v4, Planetiler 0.10.2)
+  PM_COMMIT: 42ffaaa4a85a41bfcb23e43cc0f5b492a5eca123
+  LIMIT_BYTES: "681574400"   # 650 MiB — 넘으면 z15 빼고 z14 까지
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Test (fixture)
+        run: python3 tests/test_base.py
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Build protomaps basemap (Planetiler profile)
+        run: |
+          mkdir -p /tmp/pmsrc && cd /tmp/pmsrc
+          git init -q && git remote add origin https://github.com/protomaps/basemaps.git
+          git fetch -q --depth 1 origin "$PM_COMMIT" && git checkout -q FETCH_HEAD
+          cd tiles
+          mvn -B -q -ntp -DskipTests package
+          ls -l target/*-with-deps.jar
+          cp target/*-with-deps.jar /tmp/protomaps-basemap.jar
+
+      - name: Cache side sources (water/land polygons, Natural Earth, landcover, qrank, pgf)
+        uses: actions/cache@v4
+        with:
+          path: |
+            /tmp/pm/data/sources/*.zip
+            /tmp/pm/data/sources/*.gpkg
+            /tmp/pm/data/sources/*.gz
+          key: base-sources-${{ github.run_id }}
+          restore-keys: base-sources-
+
+      - name: Download South Korea extract (Geofabrik)
+        run: |
+          mkdir -p /tmp/pm/data/sources && cd /tmp/pm/data/sources
+          # 석 달 넘은 곁 자료는 새로 받기
+          find . -maxdepth 1 -type f -mtime +90 -delete || true
+          curl -fsSL --retry 3 -o south-korea.osm.pbf https://download.geofabrik.de/asia/south-korea-latest.osm.pbf
+          curl -fsSL --retry 3 -o kr.md5 https://download.geofabrik.de/asia/south-korea-latest.osm.pbf.md5
+          echo "$(cut -d' ' -f1 kr.md5)  south-korea.osm.pbf" | md5sum -c -
+          ls -l
+
+      - name: Build basemap tiles
+        run: |
+          cd /tmp/pm
+          MZ="${{ github.event.inputs.maxzoom || '15' }}"
+          run_pm() {
+            rm -f kr.mbtiles
+            /usr/bin/time -v java -Xmx10g -jar /tmp/protomaps-basemap.jar \
+              --area=south-korea --download --maxzoom="$1" --output=kr.mbtiles 2> >(tee /tmp/pm_err.txt >&2)
+            grep -E "Maximum resident|Elapsed" /tmp/pm_err.txt || true
+          }
+          run_pm "$MZ"
+          ls -l kr.mbtiles
+          rm -rf "$GITHUB_WORKSPACE/out"
+          python3 "$GITHUB_WORKSPACE/tools/mbtiles_to_dir.py" kr.mbtiles --out "$GITHUB_WORKSPACE/out/base"
+          BYTES=$(du -sb "$GITHUB_WORKSPACE/out/base" | cut -f1)
+          echo "base/ $BYTES B (maxzoom $MZ)"
+          if [ "$MZ" -gt 14 ] && [ "$BYTES" -gt "$LIMIT_BYTES" ]; then
+            echo "base/ 가 650MB 넘음 → z15 빼고 maxzoom 14 로 다시"
+            run_pm 14
+            rm -rf "$GITHUB_WORKSPACE/out"
+            python3 "$GITHUB_WORKSPACE/tools/mbtiles_to_dir.py" kr.mbtiles --out "$GITHUB_WORKSPACE/out/base"
+          fi
+          cat "$GITHUB_WORKSPACE/out/base/meta.json"
+
+      - name: Latin glyphs (protomaps/basemaps-assets, Noto Sans Regular·Medium 0–8447)
+        run: |
+          cd /tmp && rm -rf assets
+          git clone -q --depth 1 --filter=blob:none --sparse https://github.com/protomaps/basemaps-assets.git assets
+          cd assets && git sparse-checkout set "fonts/Noto Sans Regular" "fonts/Noto Sans Medium"
+          for fs in "Noto Sans Regular" "Noto Sans Medium"; do
+            mkdir -p "$GITHUB_WORKSPACE/out/base/fonts/$fs"
+            for f in "fonts/$fs"/*.pbf; do
+              start=$(basename "$f" .pbf | cut -d- -f1)
+              if [ "$start" -lt 8448 ]; then cp "$f" "$GITHUB_WORKSPACE/out/base/fonts/$fs/"; fi
+            done
+            echo "$fs: $(ls "$GITHUB_WORKSPACE/out/base/fonts/$fs" | wc -l)개"
+          done
+
+      - name: Publish base/ to gh-pages (다른 폴더는 그대로)
+        env:
+          GH_PUSH_URL: https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git
+        run: |
+          export COMMIT_MSG="base $(date -u +%Y-%m-%d) protomaps v4 from Geofabrik south-korea-latest"
+          bash tools/publish_pages.sh mine out base
+
+      - name: Summary
+        run: |
+          BASE=$(du -sb out/base | cut -f1)
+          SITE=$(du -sb --exclude=.git /tmp/pages | cut -f1)
+          FILES=$(find /tmp/pages -path /tmp/pages/.git -prune -o -type f -print | wc -l)
+          {
+            echo "## 보통 지도 base"
+            echo ""
+            echo "| 항목 | 값 |"
+            echo "|---|---|"
+            echo "| base/ 크기 | $(numfmt --to=iec $BASE) ($BASE B) |"
+            echo "| 사이트 전체 | $(numfmt --to=iec $SITE) ($SITE B), 파일 $FILES개 |"
+            echo "| 줌별 조각 수 | $(for z in $(ls out/base | grep -E '^[0-9]+$' | sort -n); do printf 'z%s:%s ' $z $(find out/base/$z -name '*.mvt' | wc -l); done) |"
+            echo "| 가장 큰 조각 | $(find out/base -name '*.mvt' -printf '%s %p\n' | sort -n | tail -1) |"
+            echo ""
+            echo '```json'
+            cat out/base/meta.json
+            echo ""
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          cat "$GITHUB_STEP_SUMMARY"
