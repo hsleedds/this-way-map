@@ -34,39 +34,46 @@ token() {
     "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=thisway-map-sync" | python3 -c "import json,sys;print(json.load(sys.stdin)['value'])"
 }
 
-call() {   # call BODY → 응답을 /tmp/sync_resp.json, HTTP 코드 출력
+call() {   # call BODY OUTFILE → HTTP 코드 출력
   local tok; tok=$(token)
-  curl -sS -o /tmp/sync_resp.json -w '%{http_code}' --max-time 160 -X POST "$FN_URL" \
+  curl -sS -o "$2" -w '%{http_code}' --max-time 160 -X POST "$FN_URL" \
     -H "Authorization: Bearer $tok" -H "content-type: application/json" -d "$1" || echo 000
 }
 
-START=$(date +%s); FAILED=0; FILES=0
-for ((i = 0; i < N; i++)); do
-  ok=0
+run_chunk() {   # 조각 하나: 4번까지 다시. 성공하면 $RES/ok-i 에 "파일 ms"
+  local i="$1" code attempt t0
   for attempt in 1 2 3 4; do
     t0=$(date +%s)
-    code=$(call "{\"tag\":\"$TAG\",\"chunk\":$i}")
-    if [ "$code" = "200" ]; then ok=1; break; fi
-    echo "조각 $i 시도 $attempt: HTTP $code $(head -c 200 /tmp/sync_resp.json 2>/dev/null)"
+    code=$(call "{\"tag\":\"$TAG\",\"chunk\":$i}" "$RES/resp-$i")
+    if [ "$code" = "200" ]; then
+      python3 -c "import json,sys;d=json.load(open(sys.argv[1]));print(d['ok'],d['ms'])" "$RES/resp-$i" > "$RES/ok-$i"
+      if [ $((i % 20)) -eq 0 ]; then echo "조각 $i/$N 파일 $(cut -d' ' -f1 "$RES/ok-$i") · 함수 $(cut -d' ' -f2 "$RES/ok-$i")ms · 왕복 $(( $(date +%s) - t0 ))s"; fi
+      return 0
+    fi
+    echo "조각 $i 시도 $attempt: HTTP $code $(head -c 200 "$RES/resp-$i" 2>/dev/null)"
     sleep $((attempt * 10))
   done
-  if [ "$ok" = 1 ]; then
-    f=$(python3 -c "import json;d=json.load(open('/tmp/sync_resp.json'));print(d['ok'],d['ms'])")
-    FILES=$((FILES + ${f% *}))
-    if [ $((i % 10)) -eq 0 ] || [ $i -eq $((N - 1)) ]; then echo "조각 $((i + 1))/$N 파일 ${f% *} · 함수 ${f#* }ms · 왕복 $(( $(date +%s) - t0 ))s"; fi
-  else
-    FAILED=$((FAILED + 1))
-  fi
-done
+  return 0
+}
+export -f token call run_chunk
+export TAG N FN_URL
+export RES; RES=$(mktemp -d)
+
+# 조각을 동시에 SYNC_PARALLEL(기본 4)개씩 — 함수 요청마다 CPU 2초 한도는 따로
+START=$(date +%s)
+seq 0 $((N - 1)) | xargs -P "${SYNC_PARALLEL:-4}" -I{} bash -c 'run_chunk {}'
 ELAPSED=$(( $(date +%s) - START ))
+DONE=$(ls "$RES" | grep -c '^ok-' || true)
+FAILED=$((N - DONE))
+FILES=$(cat "$RES"/ok-* 2>/dev/null | awk '{s+=$1} END {print s+0}')
 echo "올린 파일 $FILES · 실패 조각 $FAILED · ${ELAPSED}s"
 
 if [ "$FAILED" -gt 0 ]; then
   echo "실패한 조각이 있어 sync.json 을 바꾸지 않음 (Release $TAG 는 남겨 둠 — 다시 실행)" >&2
   exit 1
 fi
-code=$(call "{\"tag\":\"$TAG\",\"finish\":true}")
-echo "sync.json: HTTP $code $(cat /tmp/sync_resp.json)"
+code=$(call "{\"tag\":\"$TAG\",\"finish\":true}" "$RES/finish")
+echo "sync.json: HTTP $code $(cat "$RES/finish")"
 [ "$code" = "200" ] || exit 1
 
 # 예전 sync-* Release 지우기 (이번 것만 남김 → 끝나면 이번 것도 지움)
