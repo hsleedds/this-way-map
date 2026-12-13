@@ -22,7 +22,7 @@
 - 2026-12-07 첫 실행 성공(5분, 메모리 4.7GB): 길 1,853,344개 중 1,764,616개, **조각 27,485개, 817MB**(압축 전) → gh-pages 올림. Pages 켜기는 HS가 설정에서(이 작업 환경은 Pages API 막힘).
 
 ## 확정 결정과 이유
-- **배포처 = 서울 Supabase 저장소 thisway-map (HS 12-12 22:23 「모두 국내서버로」).** GitHub Pages(미국)는 HS 확인 뒤 지움 — 그때 두 워크플로의 「Publish to gh-pages」 단계와 `tools/publish_pages.sh` 를 뺌(지금은 둘 다 올림). 해외 부분으로 남은 것: GitHub Actions 가 OSM 층을 만듦(만든 결과만 서울로).
+- **배포처 = 서울 Supabase 저장소 thisway-map (HS 12-12 22:23 「모두 국내서버로」).** GitHub Pages(미국)는 **지우지 않음(HS 12-13 09:48 「지도자료 지우지마」)** — 지울지는 HS가 다시 말할 때만 — 그때 두 워크플로의 「Publish to gh-pages」 단계와 `tools/publish_pages.sh` 를 뺌(지금은 둘 다 올림). 해외 부분으로 남은 것: GitHub Actions 가 OSM 층을 만듦(만든 결과만 서울로).
 - 공개 저장소: ODbL(가공 조각 공개) 조건 충족. 비밀 키·개인정보 없음.
 - 조각 형식 **v2**(12-07 HS 「줄이는 방법을 쓰자」): `{"v":2,"z","x","y","c":[좌표 E6 차분],"s":[[i,osmId]],"w":[[kind,flags,[번호 차분]]]}`, 경계 노드만 OSM id, 나머지 id = -(10+((x<<14|y)<<20)+i), 모양 노드 1.5 m 안 제거(DP). 풀기 규칙 `decode_tile`(build_tiles.py 맨 위). 앱은 v1·v2 둘 다 읽음. 경로 규칙은 `tools/route_ref.py` 맨 위.
 - 조각 주소: https://dpuhpcgtkddsxoeinzxp.supabase.co/storage/v1/object/public/thisway-map/tiles/14/{x}/{y}.json (예전 Pages 주소 hsleedds.github.io/this-way-map/… 와 같은 모양), 저작권 표시 「지도 © OpenStreetMap 기여자」 필수.
