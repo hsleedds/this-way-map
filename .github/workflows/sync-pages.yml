@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       layers:
-        description: "옮길 층 (빈칸으로 구분)"
+        description: "옮길 층 (빈칸으로 구분, config = 서버 주소 hosts.json)"
         required: false
         default: "tiles transit exits access poi intercity base"
 
@@ -44,7 +44,20 @@ jobs:
         run: |
           LAYERS=""
           for l in ${{ github.event.inputs.layers || 'tiles transit exits access poi intercity base' }}; do
-            if [ -d "pages/$l" ]; then LAYERS="$LAYERS $l"; fi
+            if [ "$l" != config ] && [ -d "pages/$l" ]; then LAYERS="$LAYERS $l"; fi
           done
           echo "층:$LAYERS"
-          bash tools/sync_supabase.sh pages $LAYERS
+          if [ -n "${LAYERS// /}" ]; then bash tools/sync_supabase.sh pages $LAYERS; fi
+
+      # 서버 주소 config/hosts.json (HS 12-15) — 이 저장소 main 의 config/ 를 그대로 올림. 따로 돌려 다른 층에 영향 없음.
+      # thisway-map-sync 가 config 층을 받는 판(TOP_DIRS 에 config)으로 다시 배포된 뒤에 layers="config" 로 실행.
+      - name: Sync config (hosts.json)
+        if: contains(github.event.inputs.layers, 'config')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SYNC_SOURCE: "main ${{ github.sha }} config"
+          SYNC_WORK: /tmp/sync_config
+        run: |
+          python3 -m json.tool config/hosts.json >/dev/null
+          rm -rf cfgsite && mkdir -p cfgsite && cp -r config cfgsite/config
+          bash tools/sync_supabase.sh cfgsite config

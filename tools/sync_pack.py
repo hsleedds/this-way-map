@@ -19,7 +19,7 @@ import re
 import sys
 import tarfile
 
-TOP = {"tiles", "base", "transit", "exits", "access", "poi", "intercity"}
+TOP = {"tiles", "base", "transit", "exits", "access", "poi", "intercity", "config"}
 EXT = (".json", ".mvt", ".pbf", ".tsv")
 SAFE = re.compile(r"^[A-Za-z0-9 _.\-/]+$")
 
