@@ -42,6 +42,7 @@ jobs:
           python3 tests/test_access.py
           python3 tests/test_poi_std.py
           python3 tests/test_intercity.py
+          python3 tests/test_osm_pois.py
           python3 tools/build_osm_stations.py tests/intercity_fixture/fixture.osm --out /tmp/osmtest
 
       - name: Download South Korea extract (Geofabrik)
@@ -71,6 +72,12 @@ jobs:
       - name: Build OSM station list
         continue-on-error: true
         run: python3 tools/build_osm_stations.py /tmp/osm/kr.osm.pbf --out site
+
+      # 관광객 장소 층 osm/pois (HS 12-15 「몽땅 다 넣고」): ATM·편의점·환전소·관광지 + 영업시간(opening_hours).
+      # 보통 지도 base 는 z14 까지라 이 작은 장소·태그가 빠져서 따로 만듦. osm/ 층과 함께 서울로 옮겨짐.
+      - name: Build OSM tourist POIs
+        continue-on-error: true
+        run: python3 tools/build_osm_pois.py /tmp/osm/kr.osm.pbf --out site
 
       # 공공데이터(대중교통·빠른 환승/하차·접근성·전국 장소·도시 사이 TAGO)는 여기서 받지 않음 — 서울 Supabase 의
       # Edge Function thisway-data-{transit,fastxfer,fastexit,access,poi,intercity}(pg_cron, 매달 서울 3~9일 새벽)가 받아 만들고 버킷 thisway-map 에 둠.
@@ -142,6 +149,9 @@ jobs:
             echo ""
             echo "## OSM 기차역·버스터미널 (osm/stations.json)"
             python3 -c "import json;p=json.load(open('site/osm/stations.json'))['places'];print('rail', sum(1 for x in p if x[0]=='rail'), '· bus', sum(1 for x in p if x[0]=='bus'))" 2>/dev/null || echo '(없음 — Build OSM station list 단계 확인)'
+            echo ""
+            echo "## 관광객 장소 (osm/pois)"
+            cat site/osm/pois/meta.json 2>/dev/null || echo '(없음 — Build OSM tourist POIs 단계 확인)'
             echo ""
             echo "공공데이터 층(transit·access·poi·intercity)은 서울 Supabase thisway-data-* 함수가 만듦 — 상태는 버킷 thisway-map 의 각 meta.json."
           } >> "$GITHUB_STEP_SUMMARY"

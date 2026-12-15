@@ -284,3 +284,13 @@
   - 요청 `{"op":"rail_times","dep":"NAT010000","arr":"NAT014445","date":"20261212"}` · `{"op":"bus_times","kind":"exp"|"sub","dep":…,"arr":…,"date":…}` — id·날짜만(사람·위치 없음). 날짜는 서울 오늘부터 31일 안.
   - 답 `{"ok":true,"ttl":1800,"trips":[{"dep":"1030","arr":"1312","ad":0,"g":"KTX","no":"101","fare":59800}],"src":"…"}` — `dep`·`arr` = 시각 HHMM(서울), `ad` = 도착이 다음 날이면 1, `g` = 등급(KTX·SRT·ITX-새마을·무궁화호·우등·일반 …), `no` = 열차 번호(버스는 ""), `fare` = 어른 요금(원, 모르면 0). 출발 순, 최대 150개. 꺼져 있으면 `{"ok":true,"off":true,"trips":[]}`.
 - 화면 표시: 「출처: 국토교통부 TAGO(공공데이터포털) · © OpenStreetMap 기여자」 작게.
+
+## 13. 관광객 장소 층 `osm/pois/` (12-15, HS 「몽땅 다 넣고」 — 가까운 ATM·편의점·환전소, 관광지 영업시간)
+- 만드는 곳: `tools/build_osm_pois.py`(build-tiles, 한국 pbf, OSM 만) → 서울 버킷 `osm/pois/…`(osm 층과 함께 옮김). 시험 `tests/test_osm_pois.py`(픽스처 `tests/fixture_pois.osm`).
+- 왜: 보통 지도 `base/`(protomaps v4)는 z14 까지라 편의점·ATM·환전소(그 층 min_zoom 15~16)가 거의 없고, opening_hours·brand·operator 태그를 담지 않음.
+- `osm/pois/13/{x}/{y}.json` = `{"v":1,"z":13,"x","y","attr","p":[[kind, 위도E6, 경도E6, 이름, 영어 이름, 영업시간, flags]]}`
+  - kind `atm`(amenity=atm · amenity=bank+atm=yes) · `conv`(shop=convenience) · `fx`(amenity=bureau_de_change) · `sight`(이름 있는 tourism=attraction|museum|gallery · historic=castle|palace|monument|memorial)
+  - flags 1 = 글로벌 ATM 힌트(name·brand·operator·network·atm:network·description 등에 global·글로벌·foreign·외국·international·해외), 2 = 은행 안 ATM
+  - 영업시간 = OSM opening_hours 그대로(없으면 ""). 같은 종류·같은 이름이 약 2 m 안이면 하나만.
+- `osm/pois/tour.json` = 전국 이름 있는 sight `[kind, 위도E6, 경도E6, 이름, en, ja, zh-Hans, zh-Hant, 영업시간, 종류]` — 앱이 관광지 이름 찾기에 씀(30일 보관).
+- `osm/pois/meta.json` = 개수(`counts`·`tour`·`tiles`). 저작권 표시 「지도 © OpenStreetMap 기여자 (ODbL)」.

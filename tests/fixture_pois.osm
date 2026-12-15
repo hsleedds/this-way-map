@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 이쪽이에요 관광객 장소 층 시험용 손 그림 데이터 (실제 지도 아님). -->
+<osm version="0.6" generator="hand">
+  <node id="1" lat="37.5600000" lon="126.9800000"><tag k="amenity" v="atm"/><tag k="operator" v="Global ATM"/></node>
+  <node id="2" lat="37.5601000" lon="126.9801000"><tag k="amenity" v="atm"/><tag k="name" v="우리은행 ATM"/></node>
+  <node id="3" lat="37.5602000" lon="126.9802000"><tag k="amenity" v="bank"/><tag k="atm" v="yes"/><tag k="name" v="신한은행"/><tag k="opening_hours" v="Mo-Fr 09:00-16:00"/></node>
+  <node id="4" lat="37.5603000" lon="126.9803000"><tag k="amenity" v="bank"/><tag k="name" v="ATM 없는 은행"/></node>
+  <node id="5" lat="37.5604000" lon="126.9804000"><tag k="shop" v="convenience"/><tag k="name" v="CU"/><tag k="name:en" v="CU"/><tag k="opening_hours" v="24/7"/></node>
+  <node id="6" lat="37.5605000" lon="126.9805000"><tag k="amenity" v="bureau_de_change"/><tag k="name" v="명동 환전소"/><tag k="name:en" v="Myeongdong Exchange"/></node>
+  <node id="7" lat="37.5606000" lon="126.9806000"><tag k="tourism" v="attraction"/></node>
+  <node id="8" lat="37.5607000" lon="126.9807000"><tag k="tourism" v="museum"/><tag k="name" v="화폐박물관"/><tag k="name:en" v="Money Museum"/><tag k="name:ja" v="貨幣博物館"/><tag k="opening_hours" v="Tu-Su 10:00-17:00; Mo off; PH off"/></node>
+  <node id="9" lat="37.5799000" lon="126.9760000"/>
+  <node id="10" lat="37.5799000" lon="126.9780000"/>
+  <node id="11" lat="37.5793000" lon="126.9780000"/>
+  <node id="12" lat="37.5793000" lon="126.9760000"/>
+  <way id="100"><nd ref="9"/><nd ref="10"/><nd ref="11"/><nd ref="12"/><nd ref="9"/><tag k="shop" v="convenience"/></way>
+  <way id="101"><nd ref="9"/><nd ref="10"/><nd ref="11"/><nd ref="12"/><nd ref="9"/></way>
+  <relation id="200"><member type="way" ref="101" role="outer"/><tag k="type" v="multipolygon"/><tag k="tourism" v="attraction"/><tag k="historic" v="palace"/><tag k="name" v="경복궁"/><tag k="name:en" v="Gyeongbokgung Palace"/><tag k="name:zh-Hans" v="景福宫"/><tag k="opening_hours" v="Mo,We-Su 09:00-18:00; Tu off"/></relation>
+  <node id="13" lat="35.1000000" lon="129.0300000"><tag k="historic" v="castle"/><tag k="name" v="부산성"/></node>
+  <node id="14" lat="37.5604000" lon="126.9804000"><tag k="shop" v="convenience"/><tag k="name" v="CU"/></node>
+</osm>
